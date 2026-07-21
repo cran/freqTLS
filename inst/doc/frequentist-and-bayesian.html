@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Frequentist and Bayesian thermal-load sensitivity: strengths, weaknesses, and the blurry line</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Frequentist and Bayesian thermal-load
+sensitivity: strengths, weaknesses, and the blurry line</h1>
+
+
+
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(freqTLS)</span></code></pre></div>
+<p>This vignette is for a thermal biologist deciding
+<strong>how</strong> to fit a thermal-load- sensitivity (TLS) model, not
+just <strong>which package</strong>. <code>freqTLS</code> (maximum
+likelihood, profile-likelihood intervals) and <a href="https://github.com/daniel1noble/bayesTLS"><code>bayesTLS</code></a>
+(Bayesian, posterior intervals) fit the <em>same</em> four-parameter
+logistic thermal-death-time model. They are complementary lenses on one
+model, and the choice between them is really a choice between two ways
+of handling the same hard realities: weak data, weak identifiability,
+and non-convergence. The aim here is an honest account of the trade-offs
+— including the uncomfortable fact, developed at the end, that the
+“prior-free” frequentist path quietly uses prior-like machinery of its
+own.</p>
+<p>It builds <strong>without Stan</strong>: the <code>freqTLS</code>
+fits run live, while the Bayesian comparison and the coverage evidence
+are read from cached simulations rather than recomputed.</p>
+<div id="one-model-two-inferential-philosophies" class="section level2">
+<h2>One model, two inferential philosophies</h2>
+<p>Both packages fit survival as a 4PL curve in
+<code>log10(duration)</code> whose midpoint moves with temperature
+through <code>CTmax</code> (the critical thermal maximum) and
+<code>z</code> (thermal sensitivity). They differ only in <strong>how
+they turn data into a statement about the parameters</strong>:</p>
+<ul>
+<li><strong><code>freqTLS</code> (likelihood).</strong> It maximises the
+likelihood and inverts the likelihood-ratio test to get a
+<strong>confidence interval</strong> — the set of parameter values the
+data do not reject at a given level. No prior; the interval reflects the
+data and the model alone.</li>
+<li><strong><code>bayesTLS</code> (Bayesian).</strong> It combines the
+likelihood with a <strong>prior</strong> to get a
+<strong>posterior</strong>, and reports a <strong>credible
+interval</strong> — a probability statement about the parameter,
+conditional on the prior.</li>
+</ul>
+<p>On strong data these agree closely — on the brown-shrimp benchmark
+the two packages’ <code>CTmax</code> estimates differ by only about 0.07
+°C (cached in <code>benchmark_vs_bayes.rds</code>; the full three-way
+comparison, which adds the classical two-stage method, is in
+<code>vignette(&quot;comparing-to-bayesTLS&quot;)</code>). They diverge exactly
+where the data are weak and the prior starts to do the work — which is
+precisely where you most need to know what is data and what is
+assumption.</p>
+</div>
+<div id="priors-regularisation-versus-sensitivity" class="section level2">
+<h2>Priors: regularisation versus sensitivity</h2>
+<p>A prior is a double-edged tool.</p>
+<ul>
+<li><strong>As a strength</strong>, a prior <em>regularises</em>: it
+pulls estimates toward plausible values, stabilises fits on thin data,
+and propagates genuine prior knowledge. A weakly identified parameter
+that the likelihood alone cannot pin down can still yield a finite,
+sensible posterior.</li>
+<li><strong>As a weakness</strong>, that same pull is
+<em>sensitivity</em>: the answer can depend on the prior, and a reader
+must trust (and the analyst must defend) that choice. A
+confident-looking posterior may be reporting the prior as much as the
+data.</li>
+</ul>
+<p><code>freqTLS</code> takes the opposite trade. Being prior-free, it
+needs nothing to defend and reports only what the data carry — but it
+offers <strong>no free regularisation</strong>: when the data are thin,
+the likelihood is flat and the interval is wide or fails to close. That
+is not a defect to paper over; it is information (see the next section).
+When you genuinely have prior knowledge and want to use it, that is a
+positive reason to reach for <code>bayesTLS</code>.</p>
+</div>
+<div id="identifiability-revealing-versus-masking" class="section level2">
+<h2>Identifiability: revealing versus masking</h2>
+<p>This is the sharpest practical difference.</p>
+<p>When a parameter is <strong>weakly identified</strong> — the data
+barely constrain it — the likelihood is nearly flat along that
+direction. The two paths respond in opposite ways:</p>
+<ul>
+<li><strong><code>freqTLS</code> reveals it.</strong> The profile does
+not close, <code>confint()</code> returns <code>NA</code> on the open
+side (never a fabricated bound) or falls back to a prior-free bootstrap,
+and the package emits an explicit identifiability warning. The
+Confidence Eye draws a hollow point with no lens, so weak data
+<em>look</em> weak. freqTLS surfaces twelve such data-adequacy and
+profile-geometry warnings rather than letting thin data produce
+confident-looking numbers.</li>
+<li><strong>A prior can mask it.</strong> Add a prior and the posterior
+closes: the credible interval looks finite and tidy. But for a
+non-identified direction that interval is largely the prior,
+re-expressed. The weakness is real; it has just been hidden behind an
+assumption.</li>
+</ul>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="co"># Sparse design: few temperatures, so the CTmax/z slope is weakly identified.</span></span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>sparse <span class="ot">&lt;-</span> <span class="fu">simulate_tls</span>(</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  <span class="at">temps =</span> <span class="fu">c</span>(<span class="dv">35</span>, <span class="dv">36</span>), <span class="at">times =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">4</span>), <span class="at">reps =</span> <span class="dv">2</span>, <span class="at">n =</span> <span class="dv">20</span>,</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  <span class="at">CTmax =</span> <span class="dv">36</span>, <span class="at">z =</span> <span class="dv">4</span>, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">seed =</span> <span class="dv">11</span></span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>)</span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>fit_sparse <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">fit_tls</span>(</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>  sparse, <span class="at">y =</span> survived, <span class="at">n =</span> total, <span class="at">time =</span> duration, <span class="at">temp =</span> temp,</span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">1</span></span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>))</span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co"># freqTLS says so: a profile that does not close returns NA on the open side</span></span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co"># (here with the prior-free bootstrap fallback turned off to show the raw signal).</span></span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="fu">suppressWarnings</span>(<span class="fu">confint</span>(fit_sparse, <span class="st">&quot;z&quot;</span>, <span class="at">method =</span> <span class="st">&quot;profile&quot;</span>, <span class="at">fallback =</span> <span class="cn">FALSE</span>))</span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt; # A tibble: 1 × 8</span></span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt;   parameter conf.low conf.high estimate level method  scale conf.status</span></span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;        &lt;dbl&gt;     &lt;dbl&gt;    &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt;   &lt;chr&gt; &lt;chr&gt;      </span></span>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#&gt; 1 z               NA        NA     2.95  0.95 profile log   open_both</span></span></code></pre></div>
+<p>Neither behaviour is “right” in the abstract. The point is that they
+answer different questions: <em>what do the data alone support?</em>
+versus <em>what should I believe, given the data and my prior?</em>
+<code>freqTLS</code> makes weak identifiability visible; the Bayesian
+path lets you act through it, at the cost of leaning on the prior.
+Reporting both — or at least being explicit about which you used — is
+the honest stance (Amrhein, Greenland &amp; McShane, 2019).</p>
+</div>
+<div id="non-convergence-and-diagnostics" class="section level2">
+<h2>Non-convergence and diagnostics</h2>
+<p>Both paths can fail, in different ways and with different tells:</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th></th>
+<th><code>freqTLS</code> (ML)</th>
+<th><code>bayesTLS</code> (MCMC)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Failure modes</td>
+<td>optimiser non-convergence (<code>code != 0</code>);
+non-positive-definite Hessian (<code>pdHess = FALSE</code>); a profile
+that does not close</td>
+<td>divergent transitions; low effective sample size;
+<code>R-hat &gt; 1.01</code>; poor mixing</td>
+</tr>
+<tr class="even">
+<td>Diagnostics</td>
+<td>convergence code, <code>pdHess</code>, profile geometry, the
+identifiability warnings</td>
+<td>divergences, ESS, <code>R-hat</code>, trace plots</td>
+</tr>
+<tr class="odd">
+<td>Typical fixes</td>
+<td>better starts, the built-in BFGS retry, a <strong>bootstrap
+fallback</strong>, or simplifying the model; unstable refits can still
+leave <code>NA</code></td>
+<td>reparameterising, more iterations/adapt-delta, or <strong>stronger
+priors</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Two things are worth noting. First, the Bayesian fix of last resort —
+strengthening the prior — is the very lever that trades identifiability
+for prior dependence (above). Second, when a profile does not close or
+the Hessian is not positive definite, <code>confint()</code> can fall
+back to a prior-free parametric bootstrap. That route often closes the
+interval without a prior, but too few stable refits still produce
+<code>NA</code>; the failure remains visible. The likelihood path needs
+no Stan toolchain, whereas an MCMC fit needs a working sampler.</p>
+</div>
+<div id="confidence-versus-credible-intervals" class="section level2">
+<h2>Confidence versus credible intervals</h2>
+<p>The interval labels are not interchangeable. A <code>freqTLS</code>
+interval is a <strong>confidence</strong> interval: parameter values not
+rejected by the data at the stated level, with a coverage interpretation
+and no prior. A <code>bayesTLS</code> interval is a
+<strong>credible</strong> interval: a posterior-probability statement
+that depends on the prior. <code>freqTLS</code> therefore never calls
+its intervals “posterior” or “credible”, and its default visual (the
+Confidence Eye) deliberately avoids posterior-density iconography. Some
+statisticians argue these intervals should be renamed
+<em>compatibility</em> intervals — to discourage misreading the coverage
+as a probability about the parameter — and that “significance” language
+should be retired (Rafi &amp; Greenland 2020; Amrhein, Greenland &amp;
+McShane 2019); freqTLS keeps the familiar term “confidence interval” but
+shares that caution.</p>
+</div>
+<div id="does-the-interval-actually-cover-small-sample-calibration" class="section level2">
+<h2>Does the interval actually cover? Small-sample calibration</h2>
+<p>A confidence interval is only worth the name if it contains the truth
+at the advertised rate. That is a <em>checkable</em> claim — and, unlike
+the Bayesian path whose calibration is entangled with the prior, the
+frequentist path lets us check it cleanly: simulate data from a known
+<code>CTmax</code> and <code>z</code>, refit, and count how often the
+nominal 95% interval covers the generating value.</p>
+<p>The asymptotic theory behind a likelihood interval is exact only as
+the sample grows. In small samples the curvature-based standard error is
+a little too small and the normal / chi-squared reference a little too
+generous, so the naive interval comes out <strong>too narrow and
+under-covers</strong>. <code>freqTLS</code> corrects this with the
+<strong>Bates–Watts profile-t</strong> calibration: it refers the
+signed-root likelihood statistic to a <em>t</em> distribution with the
+residual degrees of freedom of the fit
+(<code>df = n_obs − n_parameters</code>) rather than to a standard
+normal. This widens the Wald and profile intervals precisely when the
+sample is small, and not at all when it is large (Bates &amp; Watts,
+1988).</p>
+<p>The pay-off, measured over ~500 simulated datasets per cell (cached
+in <code>calibration_results.rds</code>):</p>
+<table>
+<caption>95% confidence-interval coverage for CTmax (nominal 0.95), over
+~500 simulated datasets per cell. Monte-Carlo SE ≈ 0.01.</caption>
+<colgroup>
+<col width="14%" />
+<col width="14%" />
+<col width="28%" />
+<col width="28%" />
+<col width="14%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Sample size</th>
+<th align="right">Residual df</th>
+<th align="left">Coverage (Wald, z-ref)</th>
+<th align="left">Coverage (Wald, t-ref)</th>
+<th align="left">Extra width</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">small</td>
+<td align="right">10</td>
+<td align="left">0.927</td>
+<td align="left">0.964</td>
+<td align="left">+14%</td>
+</tr>
+<tr class="even">
+<td align="left">medium</td>
+<td align="right">35</td>
+<td align="left">0.946</td>
+<td align="left">0.964</td>
+<td align="left">+4%</td>
+</tr>
+<tr class="odd">
+<td align="left">large</td>
+<td align="right">100</td>
+<td align="left">0.970</td>
+<td align="left">0.970</td>
+<td align="left">+1%</td>
+</tr>
+</tbody>
+</table>
+<p>At <code>df ≈ 10</code> the asymptotic 95% interval covers only about
+93% of the time; the t-calibration restores it to ~96%, at the cost of
+~14% extra width. By <code>df ≈ 100</code> the two references coincide
+(<code>t ≈ z</code>) and the correction costs essentially nothing. The
+widening is therefore self-cancelling: it pays for the small-sample
+optimism of the asymptotics, then steps out of the way as data
+accumulate.</p>
+<p>The coverages above are for the <strong>Wald</strong> interval, where
+the <em>z</em>-versus-<em>t</em> reference is a clean one-line change.
+The default <strong>profile</strong> interval inherits the <em>same</em>
+small-sample correction — its cutoff is the squared <em>t</em> quantile
+<code>qt(df)^2</code> rather than <code>qchisq(level, 1)</code> — so it
+tracks the Wald <em>t</em>-reference column, not the
+asymptotic-<em>z</em> one.</p>
+<p>This bears on the Bayesian comparison in two ways. First, it is the
+honest basis for the “confidence” label of the previous section — here
+the coverage is <em>measured</em>, not assumed. Second, it is itself a
+mild small-sample adjustment, a frequentist cousin of the regularisation
+discussed next: a correction that leans on the <em>t</em> distribution
+much as a weakly informative prior leans on its scale. The difference is
+that this one is explicit, validated by simulation, and disappears as
+the sample grows.</p>
+</div>
+<div id="the-blurry-line-clamping-shrinkage-and-penalties-as-implicit-priors" class="section level2">
+<h2>The blurry line: clamping, shrinkage, and penalties as implicit
+priors</h2>
+<p>It is tempting to frame this as “prior versus no prior”. That is too
+clean. <strong>Frequentist fits routinely embed prior-like
+regularisation</strong>, and <code>freqTLS</code> is no exception. Three
+forms appear in this very package.</p>
+<p><strong>Clamping.</strong> To keep the likelihood well behaved,
+<code>freqTLS</code> clamps the fitted probability off the boundary (to
+<code>[1e-12, 1 - 1e-12]</code>), clamps a <code>beta</code>- family
+response off <code>{0, 1}</code>, and floors the Beta shape parameters.
+Each is a hard interior bound — behaviourally a degenerate prior that
+assigns no mass to the edge. This is the same disease that
+<strong>separation</strong> cures with a penalty or a weak prior: with
+perfectly separated binary data the unpenalised maximum- likelihood
+estimate runs to infinity, and a mild penalty (equivalently, a weakly
+informative prior) brings it back to a finite value (Firth, 1993;
+Gelman, Jakulin, Pittau &amp; Su, 2008). The advantage is numerical
+stability and finite estimates; the cost is a small, usually hidden,
+boundary bias and an arbitrary clamp constant.</p>
+<p><strong>Shrinkage / partial pooling.</strong> <code>freqTLS</code>’s
+random intercepts on <code>CTmax</code>, <code>log_z</code>,
+<code>low</code>, and <code>log_k</code>
+(e.g. <code>CTmax ~ &lt;fixed&gt; + (1 | group)</code>) assume the group
+deviations are Gaussian, <code>b_g ~ N(0, sigma)</code>. That Gaussian
+<em>is</em> a prior on the deviations, and the predicted group effects
+(the BLUPs returned by <code>ranef()</code>) are <strong>shrunk toward
+zero</strong> exactly as a posterior mean would be — the empirical-Bayes
+view of mixed models (James &amp; Stein, 1961; Efron &amp; Morris, 1975;
+Robinson, 1991). Shrinkage borrows strength across groups and lowers
+variance; the costs are that the shrinkage scale is itself a modelling
+assumption, and the maximum-likelihood variance is biased low with few
+groups, a boundary problem usually addressed with — again — a penalty or
+prior on the variance component (Chung, Rabe-Hesketh, Dorie, Gelman
+&amp; Liu, 2013).</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="co"># Data-poor colonies (few assays each) so partial pooling has work to do.</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>d_re <span class="ot">&lt;-</span> <span class="fu">simulate_tls</span>(</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">temps =</span> <span class="fu">c</span>(<span class="dv">34</span>, <span class="dv">36</span>, <span class="dv">38</span>), <span class="at">times =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">4</span>), <span class="at">reps =</span> <span class="dv">1</span>, <span class="at">n =</span> <span class="dv">8</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="at">CTmax =</span> <span class="dv">36</span>, <span class="at">z =</span> <span class="dv">4</span>, <span class="at">re_sd =</span> <span class="fl">1.5</span>, <span class="at">n_re_groups =</span> <span class="dv">12</span>, <span class="at">seed =</span> <span class="dv">42</span></span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>)</span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="co"># Partial pooling: a random intercept shrinks the colony effects toward 0.</span></span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>fit_re <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">fit_tls</span>(</span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>  <span class="fu">tls_bf</span>(survived <span class="sc">|</span> <span class="fu">trials</span>(total) <span class="sc">~</span> <span class="fu">time</span>(duration) <span class="sc">+</span> <span class="fu">temp</span>(temp),</span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>         CTmax <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> colony)),</span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>  <span class="at">data =</span> d_re, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">1</span></span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a>))</span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a>blup <span class="ot">&lt;-</span> <span class="fu">ranef</span>(fit_re)<span class="sc">$</span>estimate</span>
+<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="co"># No pooling: a fixed CTmax per colony (the unshrunk per-group estimates).</span></span>
+<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a>fit_fix <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">fit_tls</span>(</span>
+<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a>  d_re, <span class="at">y =</span> survived, <span class="at">n =</span> total, <span class="at">time =</span> duration, <span class="at">temp =</span> temp,</span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a>  <span class="at">group =</span> colony, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">1</span></span>
+<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a>))</span>
+<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a>ct_fix <span class="ot">&lt;-</span> fit_fix<span class="sc">$</span>estimates<span class="sc">$</span>estimate[<span class="fu">startsWith</span>(fit_fix<span class="sc">$</span>estimates<span class="sc">$</span>parameter, <span class="st">&quot;CTmax:&quot;</span>)]</span>
+<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a><span class="co"># The Gaussian prior on b_g (scale sigma_CTmax) pulls the spread in.</span></span>
+<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a><span class="fu">c</span>(<span class="at">no_pooling_sd =</span> <span class="fu">round</span>(<span class="fu">sd</span>(ct_fix <span class="sc">-</span> <span class="fu">mean</span>(ct_fix)), <span class="dv">2</span>),</span>
+<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a>  <span class="at">partial_pooling_sd =</span> <span class="fu">round</span>(<span class="fu">sd</span>(blup), <span class="dv">2</span>),</span>
+<span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a>  <span class="at">sigma_CTmax =</span> <span class="fu">round</span>(fit_re<span class="sc">$</span>estimates<span class="sc">$</span>estimate[fit_re<span class="sc">$</span>estimates<span class="sc">$</span>parameter <span class="sc">==</span> <span class="st">&quot;sigma_CTmax&quot;</span>], <span class="dv">2</span>))</span>
+<span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a><span class="co">#&gt;      no_pooling_sd partial_pooling_sd        sigma_CTmax </span></span>
+<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a><span class="co">#&gt;               2.32               1.48               1.48</span></span></code></pre></div>
+<p>Here the spread of the colony effects is pulled in from the
+no-pooling fit (a separate <code>CTmax</code> per colony) to the shrunk
+random-effect BLUPs — the Gaussian prior <code>b_g ~ N(0, sigma)</code>
+doing exactly what a prior does. The pull is strongest for data-poor
+colonies; with many assays per colony there is little to shrink.</p>
+<p><strong>Penalised likelihood in general.</strong> More broadly,
+adding a penalty to the log- likelihood is <strong>maximum a posteriori
+(MAP) estimation under a prior</strong>: ridge is a Gaussian prior
+(Hoerl &amp; Kennard, 1970), the lasso is a Laplace prior (Tibshirani,
+1996; Park &amp; Casella, 2008), and Firth’s bias-reduction penalty is
+the Jeffreys prior (Firth, 1993). The continuum from maximum likelihood
+through profile likelihood to penalised likelihood is laid out by Cole,
+Chu &amp; Greenland (2014), and the penalty-as-prior equivalence —
+penalised likelihood equals maximum a posteriori (MAP) estimation under
+a prior — is standard (Bishop, 2006; Hastie, Tibshirani &amp; Friedman,
+2009).</p>
+<p>So the real distinction is not <em>prior versus no prior</em>. It is
+<strong>how the regularisation is expressed and propagated</strong>:</p>
+<ul>
+<li>a Bayesian prior is <em>explicit</em> and its uncertainty flows into
+the posterior;</li>
+<li>a clamp is <em>implicit and fixed</em> (a tuning constant, not
+propagated);</li>
+<li>a random effect or penalty is <em>semi-explicit</em> (a structural
+assumption with a scale that is estimated or chosen).</li>
+</ul>
+<p><code>freqTLS</code> keeps its regularisation light and transparent —
+a documented clamp, an optional and clearly labelled random effect — and
+reports confidence intervals rather than a posterior. But it is honest
+to say it is <em>lightly regularised</em>, not
+<em>assumption-free</em>.</p>
+</div>
+<div id="practical-guidance-when-to-reach-for-which" class="section level2">
+<h2>Practical guidance: when to reach for which</h2>
+<ul>
+<li><strong>Reach for <code>freqTLS</code></strong> when you want fast,
+prior-free, asymmetry-respecting intervals; when you want weak
+identifiability surfaced rather than smoothed over; or when a Stan
+toolchain is impractical. It is the natural default for a quick,
+defensible, reproducible fit.</li>
+<li><strong>Reach for <code>bayesTLS</code></strong> when you have
+genuine prior information to use; when you want full posterior
+uncertainty (including for derived quantities) and probability
+statements; or when regularisation through a principled prior is exactly
+what thin data call for.</li>
+<li><strong>Use both</strong> when it matters. Agreement on strong data
+is reassuring; disagreement on weak data is diagnostic — it localises
+where the prior is doing the work. That pluralism, not a winner, is the
+point.</li>
+</ul>
+</div>
+<div id="references" class="section level2">
+<h2>References</h2>
+<ul>
+<li>Amrhein, V., Greenland, S., &amp; McShane, B. (2019). Scientists
+rise up against statistical significance [Comment]. <em>Nature</em>,
+567, 305–307. <a href="https://doi.org/10.1038/d41586-019-00857-9" class="uri">https://doi.org/10.1038/d41586-019-00857-9</a></li>
+<li>Bates, D. M., &amp; Watts, D. G. (1988). <em>Nonlinear Regression
+Analysis and Its Applications</em>. Wiley. <a href="https://doi.org/10.1002/9780470316757" class="uri">https://doi.org/10.1002/9780470316757</a></li>
+<li>Bishop, C. M. (2006). <em>Pattern Recognition and Machine
+Learning</em> (§3.1.4, §3.3). Springer.</li>
+<li>Chung, Y., Rabe-Hesketh, S., Dorie, V., Gelman, A., &amp; Liu, J.
+(2013). A nondegenerate penalized likelihood estimator for variance
+parameters in multilevel models. <em>Psychometrika</em>, 78(4), 685–709.
+<a href="https://doi.org/10.1007/s11336-013-9328-2" class="uri">https://doi.org/10.1007/s11336-013-9328-2</a></li>
+<li>Cole, S. R., Chu, H., &amp; Greenland, S. (2014). Maximum
+likelihood, profile likelihood, and penalized likelihood: a primer.
+<em>American Journal of Epidemiology</em>, 179(2), 252–260. <a href="https://doi.org/10.1093/aje/kwt245" class="uri">https://doi.org/10.1093/aje/kwt245</a></li>
+<li>Efron, B., &amp; Morris, C. (1975). Data analysis using Stein’s
+estimator and its generalizations. <em>Journal of the American
+Statistical Association</em>, 70(350), 311–319. <a href="https://doi.org/10.1080/01621459.1975.10479864" class="uri">https://doi.org/10.1080/01621459.1975.10479864</a></li>
+<li>Firth, D. (1993). Bias reduction of maximum likelihood estimates.
+<em>Biometrika</em>, 80(1), 27–38. <a href="https://doi.org/10.1093/biomet/80.1.27" class="uri">https://doi.org/10.1093/biomet/80.1.27</a></li>
+<li>Gelman, A., &amp; Hill, J. (2007). <em>Data Analysis Using
+Regression and Multilevel/Hierarchical Models</em>. Cambridge University
+Press.</li>
+<li>Gelman, A., Jakulin, A., Pittau, M. G., &amp; Su, Y.-S. (2008). A
+weakly informative default prior distribution for logistic and other
+regression models. <em>The Annals of Applied Statistics</em>, 2(4),
+1360–1383. <a href="https://doi.org/10.1214/08-AOAS191" class="uri">https://doi.org/10.1214/08-AOAS191</a></li>
+<li>Hastie, T., Tibshirani, R., &amp; Friedman, J. (2009). <em>The
+Elements of Statistical Learning</em> (2nd ed.). Springer. <a href="https://doi.org/10.1007/978-0-387-84858-7" class="uri">https://doi.org/10.1007/978-0-387-84858-7</a></li>
+<li>Hoerl, A. E., &amp; Kennard, R. W. (1970). Ridge regression: biased
+estimation for nonorthogonal problems. <em>Technometrics</em>, 12(1),
+55–67. <a href="https://doi.org/10.1080/00401706.1970.10488634" class="uri">https://doi.org/10.1080/00401706.1970.10488634</a></li>
+<li>James, W., &amp; Stein, C. (1961). Estimation with quadratic loss.
+In <em>Proceedings of the Fourth Berkeley Symposium on Mathematical
+Statistics and Probability</em> (Vol. 1, pp. 361–379). University of
+California Press.</li>
+<li>Park, T., &amp; Casella, G. (2008). The Bayesian lasso. <em>Journal
+of the American Statistical Association</em>, 103(482), 681–686. <a href="https://doi.org/10.1198/016214508000000337" class="uri">https://doi.org/10.1198/016214508000000337</a></li>
+<li>Rafi, Z., &amp; Greenland, S. (2020). Semantic and cognitive tools
+to aid statistical science: replace confidence and significance by
+compatibility and surprise. <em>BMC Medical Research Methodology</em>,
+20, 244. <a href="https://doi.org/10.1186/s12874-020-01105-9" class="uri">https://doi.org/10.1186/s12874-020-01105-9</a></li>
+<li>Robinson, G. K. (1991). That BLUP is a good thing: the estimation of
+random effects. <em>Statistical Science</em>, 6(1), 15–32. <a href="https://doi.org/10.1214/ss/1177011926" class="uri">https://doi.org/10.1214/ss/1177011926</a></li>
+<li>Tibshirani, R. (1996). Regression shrinkage and selection via the
+lasso. <em>Journal of the Royal Statistical Society: Series B</em>,
+58(1), 267–288. <a href="https://doi.org/10.1111/j.2517-6161.1996.tb02080.x" class="uri">https://doi.org/10.1111/j.2517-6161.1996.tb02080.x</a></li>
+</ul>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

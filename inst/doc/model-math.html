@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>The model and its parameterisation</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">The model and its parameterisation</h1>
+
+
+
+<p>This vignette is the mathematical reference for <code>freqTLS</code>:
+the four-parameter logistic (4PL) thermal death-time curve, the direct
+<code>CTmax</code>/<code>z</code> parameterisation, the disjoint-bounds
+asymptote transform, the relative-versus-absolute survival threshold,
+and the exact algebraic bridge to <a href="https://github.com/daniel1noble/bayesTLS"><code>bayesTLS</code></a>.
+The package’s implementation contract is tested against these equations;
+this vignette mirrors it and checks the bridge identities numerically
+(no Stan required). If you already trust that freqTLS and bayesTLS
+target the same fitted curve, you can skip straight to the worked
+examples in <code>vignette(&quot;freqTLS&quot;)</code> and
+<code>vignette(&quot;comparing-to-bayesTLS&quot;)</code>.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(freqTLS)</span></code></pre></div>
+<div id="the-4pl-thermal-death-time-curve" class="section level2">
+<h2>The 4PL thermal death-time curve</h2>
+<p>Let <span class="math inline">\(d\)</span> be the exposure duration
+and <span class="math inline">\(\log d = \log_{10} d\)</span>. Survival
+probability follows the descending four-parameter logistic</p>
+<p><span class="math display">\[
+p = \mathrm{low} + \frac{\mathrm{up} - \mathrm{low}}{1 +
+\exp\!\big(k\,(\log_{10} d - \mathrm{mid})\big)},
+\qquad k = \exp(\log k).
+\]</span></p>
+<ul>
+<li><span class="math inline">\(\mathrm{low}\)</span> is the lower
+asymptote (survival at long exposures),</li>
+<li><span class="math inline">\(\mathrm{up}\)</span> is the upper
+asymptote (survival at short exposures),</li>
+<li><span class="math inline">\(k &gt; 0\)</span> is the steepness,
+and</li>
+<li><span class="math inline">\(\mathrm{mid}\)</span> is the midpoint on
+the <span class="math inline">\(\log_{10} d\)</span> axis.</li>
+</ul>
+<p>Survival is high at short durations and falls toward <span class="math inline">\(\mathrm{low}\)</span> at long durations.</p>
+</div>
+<div id="the-direct-ctmaxz-parameterisation" class="section level2">
+<h2>The direct <code>CTmax</code>/<code>z</code> parameterisation</h2>
+<p><code>freqTLS</code> lets temperature enter the midpoint directly
+through the two headline quantities. With <span class="math inline">\(z_i = \exp(\eta_{\log z, i})\)</span> and <span class="math inline">\(\mathrm{CTmax}_i\)</span> a function of the
+design,</p>
+<p><span class="math display">\[
+\mathrm{mid}_i = \log_{10}(t_\mathrm{ref}) - \frac{T_i -
+\mathrm{CTmax}_i}{z_i}.
+\]</span></p>
+<p>Two properties make this the right coordinate system for
+profiling:</p>
+<ul>
+<li>At <span class="math inline">\(T_i = \mathrm{CTmax}_i\)</span>, the
+midpoint is exactly <span class="math inline">\(\log_{10}(t_\mathrm{ref})\)</span> — i.e.
+<code>CTmax</code> is the temperature at which the threshold crossing
+occurs at the reference time <span class="math inline">\(t_\mathrm{ref}\)</span>.</li>
+<li>The slope of the midpoint in temperature is <span class="math inline">\(\partial\,\mathrm{mid}/\partial T = -1/z\)</span>,
+so <code>z</code> is the change in temperature per decade (<span class="math inline">\(\log_{10}\)</span> unit) of exposure duration —
+the thermal sensitivity (degrees Celsius per decade).</li>
+</ul>
+<p>Because <code>CTmax</code> and <code>z</code> are model coordinates
+(not derived afterwards), each can be profiled directly. We can check
+the two properties on a fitted model:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">simulate_tls</span>(<span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">CTmax =</span> <span class="dv">36</span>, <span class="at">z =</span> <span class="dv">4</span>, <span class="at">seed =</span> <span class="dv">1</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">fit_tls</span>(dat, <span class="at">y =</span> survived, <span class="at">n =</span> total, <span class="at">time =</span> duration, <span class="at">temp =</span> temp,</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>               <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">1</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>ct <span class="ot">&lt;-</span> <span class="fu">get_ctmax</span>(fit)<span class="sc">$</span>estimate</span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>zz <span class="ot">&lt;-</span> <span class="fu">get_z</span>(fit)<span class="sc">$</span>estimate</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a><span class="co"># (1) midpoint at temp = CTmax equals log10(tref) = log10(1) = 0</span></span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="fu">predict</span>(fit, <span class="fu">data.frame</span>(<span class="at">temp =</span> ct, <span class="at">duration =</span> <span class="dv">1</span>), <span class="at">type =</span> <span class="st">&quot;midpoint&quot;</span>)</span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#&gt; [1] 0</span></span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a></span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="co"># (2) midpoint slope in temperature is -1/z</span></span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a>mids <span class="ot">&lt;-</span> <span class="fu">predict</span>(fit, <span class="fu">data.frame</span>(<span class="at">temp =</span> <span class="fu">c</span>(ct, ct <span class="sc">+</span> <span class="dv">1</span>), <span class="at">duration =</span> <span class="dv">1</span>), <span class="at">type =</span> <span class="st">&quot;midpoint&quot;</span>)</span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="fu">c</span>(<span class="at">slope =</span> <span class="fu">diff</span>(mids), <span class="at">minus_one_over_z =</span> <span class="sc">-</span><span class="dv">1</span> <span class="sc">/</span> zz)</span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt;            slope minus_one_over_z </span></span>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#&gt;       -0.2501231       -0.2501231</span></span></code></pre></div>
+</div>
+<div id="disjoint-bounds-asymptotes" class="section level2">
+<h2>Disjoint-bounds asymptotes</h2>
+<p>The asymptotes use the bayesTLS <code>compute_4pl_bounds()</code>
+parameterisation: the feasible band <span class="math inline">\([\ell,
+u]\)</span> (default <span class="math inline">\([0, 1]\)</span>) is
+split at its midpoint, and <code>low</code> and <code>up</code> each map
+an unconstrained coefficient onto one half, so <span class="math inline">\(\mathrm{up} &gt; \mathrm{low}\)</span> holds
+automatically:</p>
+<p><span class="math display">\[
+\mathrm{low} = \ell_{\min} +
+w_\mathrm{low}\,\mathrm{logit}^{-1}(\beta_\mathrm{low}),
+\qquad
+\mathrm{up}  = u_{\min}  +
+w_\mathrm{up}\,\mathrm{logit}^{-1}(\beta_\mathrm{up}).
+\]</span></p>
+<p><code>low</code> is confined to the lower half-band <span class="math inline">\([\ell_{\min}, \ell_{\max}]\)</span> and
+<code>up</code> to the upper half-band <span class="math inline">\([u_{\min}, u_{\max}]\)</span> (the bands meet,
+with a tiny separating gap, at the midpoint). Any <span class="math inline">\((\beta_\mathrm{low}, \beta_\mathrm{up})\)</span>
+therefore gives a valid ordered pair <span class="math inline">\(\ell
+&lt; \mathrm{low} &lt; \mathrm{up} &lt; u\)</span>. This is
+unconstrained and smooth, which keeps the optimiser and the profiles
+well-behaved, and it matches bayesTLS exactly so the two packages share
+the asymptote contract.</p>
+<p>Under this parameterisation <code>up</code> has its own coordinate
+<span class="math inline">\(\beta_\mathrm{up}\)</span>, just like
+<code>low</code>. <code>freqTLS</code> nonetheless reports
+<code>up</code> with the delta-method Wald interval: its profile path is
+not yet wired for <span class="math inline">\(\beta_\mathrm{up}\)</span>
+(the work is symmetric with <code>low</code>, simply not yet
+implemented), and it says so. Every other parameter is profiled on its
+single coordinate. The full table of coordinates and links:</p>
+<table>
+<thead>
+<tr class="header">
+<th>Natural parameter</th>
+<th>Internal coordinate</th>
+<th>Link</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>low</code></td>
+<td><code>beta_low</code></td>
+<td>logit (onto the lower half-band)</td>
+</tr>
+<tr class="even">
+<td><code>up</code></td>
+<td><code>beta_up</code></td>
+<td>logit (onto the upper half-band)</td>
+</tr>
+<tr class="odd">
+<td><code>k</code></td>
+<td><code>beta_logk</code></td>
+<td>log</td>
+</tr>
+<tr class="even">
+<td><code>CTmax</code> (per group)</td>
+<td><code>beta_CT[g]</code></td>
+<td>identity</td>
+</tr>
+<tr class="odd">
+<td><code>z</code> (per group)</td>
+<td><code>beta_logz[g]</code></td>
+<td>log</td>
+</tr>
+<tr class="even">
+<td><code>phi</code> (beta-binomial)</td>
+<td><code>log_phi</code></td>
+<td>log</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div id="relative-versus-absolute-thresholds" class="section level2">
+<h2>Relative versus absolute thresholds</h2>
+<p>A “lethal time” such as the LT<span class="math inline">\(_{50}\)</span> is the duration at which survival
+crosses a target probability. There are two conventions:</p>
+<ul>
+<li><strong>Relative</strong> (the <code>freqTLS</code> default): the
+target is interpreted relative to the fitted asymptotes, so <span class="math inline">\(p = 0.5\)</span> means halfway between
+<code>low</code> and <code>up</code> — which is exactly the 4PL midpoint
+<span class="math inline">\(\mathrm{mid}\)</span>. This is the
+configuration that matches the <code>bayesTLS</code>
+<code>target_surv = &quot;relative&quot;</code> setting and is what the benchmark
+uses (see <code>vignette(&quot;comparing-to-bayesTLS&quot;)</code>).</li>
+<li><strong>Absolute</strong>: the target is an absolute survival
+probability, requiring <span class="math inline">\(p\)</span> to lie
+strictly between <code>low</code> and <code>up</code>.</li>
+</ul>
+<p><code>derive_lt()</code> solves the 4PL for the crossing duration at
+a temperature, and <code>plot_tdt_curve()</code> plots the relative
+midpoint crossing against temperature. On the <span class="math inline">\(\log_{10} d\)</span> axis the relative-threshold
+crossing is the line <span class="math inline">\(\log_{10} d =
+\mathrm{mid}(T) = \log_{10}(t_\mathrm{ref}) - (T -
+\mathrm{CTmax})/z\)</span>, whose slope is <span class="math inline">\(-1/z\)</span> — the classic log-linear thermal
+death-time line.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="co"># LT50 (relative midpoint) at three temperatures, in hours</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="fu">derive_lt</span>(fit, <span class="at">p =</span> <span class="fl">0.5</span>, <span class="at">temp =</span> <span class="fu">c</span>(<span class="dv">35</span>, <span class="dv">36</span>, <span class="dv">37</span>))</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="co">#&gt; [1] 1.6998018 0.9555978 0.5372198</span></span></code></pre></div>
+</div>
+<div id="the-bridge-to-bayestls" class="section level2">
+<h2>The bridge to bayesTLS</h2>
+<p><code>bayesTLS</code> fits the same 4PL but, in its constant-shape
+configuration (<code>temp_effects = &quot;mid&quot;</code>), parameterises the
+midpoint as a line in temperature,</p>
+<p><span class="math display">\[
+\mathrm{mid}(T) = b_{\mathrm{mid,Intercept}} + b_{\mathrm{mid},T_c}\,(T
+- \bar T),
+\]</span></p>
+<p>and reads the thermal sensitivity and critical thermal maximum off
+that line:</p>
+<p><span class="math display">\[
+z = -\frac{1}{b_{\mathrm{mid},T_c}},
+\qquad
+\mathrm{CTmax}(t_\mathrm{ref}) = \bar T +
+\frac{\log_{10}(t_\mathrm{ref}) -
+b_{\mathrm{mid,Intercept}}}{b_{\mathrm{mid},T_c}}.
+\]</span></p>
+<p>Expanding the <code>freqTLS</code> midpoint as a line in <span class="math inline">\(T\)</span> gives the inverse map:</p>
+<p><span class="math display">\[
+\beta_1 = -\frac{1}{z}, \qquad
+\beta_0 = \log_{10}(t_\mathrm{ref}) + \frac{\mathrm{CTmax} - \bar T}{z},
+\]</span></p>
+<p>so</p>
+<p><span class="math display">\[
+z = -\frac{1}{\beta_1}, \qquad
+\mathrm{CTmax} = \bar T + \frac{\log_{10}(t_\mathrm{ref}) -
+\beta_0}{\beta_1}.
+\]</span></p>
+<p>These are exactly the <code>bayesTLS</code> identities. The
+reparameterisation shares <code>(low, up, k)</code> and is smooth and
+invertible (the Jacobian is nonsingular while <code>z</code> is finite),
+so the two models have the <strong>same likelihood, the same fitted
+curve, and the same maximum-likelihood estimate</strong> under the
+matched constant-shape, relative-threshold configuration. The only
+difference is that <code>CTmax</code> and <code>z</code> are coordinates
+in <code>freqTLS</code>, hence directly profile-able.</p>
+<p>We can verify the bridge numerically without <code>bayesTLS</code>.
+Fit the midpoint line directly from the model’s own predicted midpoints
+(linear in <span class="math inline">\(T\)</span>), then recover
+<code>CTmax</code> and <code>z</code> from the slope and intercept:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>Tbar <span class="ot">&lt;-</span> <span class="fu">mean</span>(<span class="fu">c</span>(<span class="dv">35</span>, <span class="dv">37</span>))               <span class="co"># any centring temperature works</span></span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>mids <span class="ot">&lt;-</span> <span class="fu">predict</span>(fit, <span class="fu">data.frame</span>(<span class="at">temp =</span> <span class="fu">c</span>(<span class="dv">35</span>, <span class="dv">37</span>), <span class="at">duration =</span> <span class="dv">1</span>), <span class="at">type =</span> <span class="st">&quot;midpoint&quot;</span>)</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>beta1 <span class="ot">&lt;-</span> <span class="fu">diff</span>(mids) <span class="sc">/</span> <span class="dv">2</span>               <span class="co"># slope in T  (= -1/z)</span></span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>beta0 <span class="ot">&lt;-</span> mids[<span class="dv">1</span>] <span class="sc">-</span> beta1 <span class="sc">*</span> (<span class="dv">35</span> <span class="sc">-</span> Tbar) <span class="co"># intercept at T = Tbar</span></span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>z_recovered     <span class="ot">&lt;-</span> <span class="sc">-</span><span class="dv">1</span> <span class="sc">/</span> beta1</span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>ctmax_recovered <span class="ot">&lt;-</span> Tbar <span class="sc">+</span> (<span class="fu">log10</span>(<span class="dv">1</span>) <span class="sc">-</span> beta0) <span class="sc">/</span> beta1</span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a><span class="fu">rbind</span>(</span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a>  <span class="at">fitted    =</span> <span class="fu">c</span>(<span class="at">CTmax =</span> ct, <span class="at">z =</span> zz),</span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a>  <span class="at">recovered =</span> <span class="fu">c</span>(<span class="at">CTmax =</span> ctmax_recovered, <span class="at">z =</span> z_recovered)</span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a>)</span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a><span class="co">#&gt;              CTmax        z</span></span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a><span class="co">#&gt; fitted    35.92586 3.998031</span></span>
+<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a><span class="co">#&gt; recovered 35.92586 3.998031</span></span></code></pre></div>
+<p>The recovered <code>CTmax</code> and <code>z</code> match the fitted
+values to numerical precision, confirming that the direct
+parameterisation and the <code>bayesTLS</code> line are two coordinate
+systems for the same curve. Equivariance of the profile likelihood under
+this monotone map is why the <code>z</code> interval equals <span class="math inline">\(\exp()\)</span> of the internal <code>log_z</code>
+interval (see <code>vignette(&quot;profile-likelihood&quot;)</code>).</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

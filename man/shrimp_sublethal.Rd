@@ -17,7 +17,7 @@ A data frame with 299 rows and 5 variables:
 \source{
 Brown shrimp sublethal time-to-knockdown assay (Case Study 1,
 sublethal endpoint), obtained from the \pkg{bayesTLS} package distribution
-by Noble, Arnold, and Pottier (2026), licensed CC BY 4.0. freqTLS dropped
+by Noble, Arnold, Nakagawa, and Pottier (2026), licensed CC BY 4.0. freqTLS dropped
 excluded rows and converted the clock times to elapsed minutes. Raw file:
 \code{system.file("extdata", "data_sublethal_TDT_brown_shrimp.csv", package = "freqTLS")}.
 }
@@ -29,5 +29,10 @@ Sublethal TDT trials for brown shrimp (\emph{Crangon crangon}): each cup of
 individuals contributes the elapsed time to loss of response to touch
 (knockdown) at a fixed assay temperature. Cleaned from the raw clock-time
 records (excluded rows dropped; start/stop times parsed to elapsed minutes).
+This legacy fixture is retained only for compatibility benchmarking. It is
+excluded from current teaching examples and discovery surfaces. The source
+CSV was published in the historical \code{bayesTLS} Git repository and is
+included in the freqTLS 0.1.0 source archive on CRAN.
 }
 \keyword{datasets}
+\keyword{internal}

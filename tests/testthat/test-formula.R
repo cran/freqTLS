@@ -12,20 +12,20 @@ test_that("a grouped formula fit equals the matching column fit", {
   # goes through standardize_data()).
   zebrafish_lethal$survived <- zebrafish_lethal$n_surv
   zebrafish_lethal$total    <- zebrafish_lethal$n_total
-  zebrafish_lethal$duration <- zebrafish_lethal$duration_h
+  zebrafish_lethal$duration <- 60 * zebrafish_lethal$duration_h
   zebrafish_lethal$temp     <- zebrafish_lethal$assay_temp
 
   f_col <- suppressWarnings(fit_tls(
     zebrafish_lethal,
     y = survived, n = total, time = duration, temp = temp,
-    group = life_stage, family = "beta_binomial", tref = 1
+    group = life_stage, family = "beta_binomial", tref = 60
   ))
   f_frm <- suppressWarnings(fit_tls(
     tls_bf(
       survived | trials(total) ~ time(duration) + temp(temp),
       low ~ 1, up ~ 1, log_k ~ 1, CTmax ~ life_stage, log_z ~ life_stage
     ),
-    data = zebrafish_lethal, family = "beta_binomial", tref = 1
+    data = zebrafish_lethal, family = "beta_binomial", tref = 60
   ))
 
   expect_equal(as.numeric(logLik(f_frm)), as.numeric(logLik(f_col)),
@@ -112,7 +112,7 @@ test_that("random intercepts on CTmax / log_z / low / log_k are parsed; up is re
   # goes through standardize_data()).
   zebrafish_lethal$survived <- zebrafish_lethal$n_surv
   zebrafish_lethal$total    <- zebrafish_lethal$n_total
-  zebrafish_lethal$duration <- zebrafish_lethal$duration_h
+  zebrafish_lethal$duration <- 60 * zebrafish_lethal$duration_h
   zebrafish_lethal$temp     <- zebrafish_lethal$assay_temp
   # `(1 | group)` on CTmax yields a CTmax RE spec ($re).
   spec <- freqTLS:::tls_parse_formula(
@@ -148,6 +148,23 @@ test_that("random intercepts on CTmax / log_z / low / log_k are parsed; up is re
              up ~ (1 | life_stage)),
       zebrafish_lethal),
     "up|CTmax|log_z|low|log_k"
+  )
+})
+
+test_that("phylogenetic covariance syntax is rejected before fitting", {
+  d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 111)
+  d$species <- factor(rep(letters[1:3], length.out = nrow(d)))
+
+  expect_error(
+    freqTLS:::tls_parse_formula(
+      tls_bf(
+        survived | trials(total) ~ time(duration) + temp(temp),
+        CTmax ~ (1 | gr(species, cov = phylo_covariance))
+      ),
+      d, quiet = TRUE
+    ),
+    "Phylogenetic covariance random effects are not implemented",
+    fixed = TRUE
   )
 })
 
@@ -208,4 +225,31 @@ test_that("plot_survival_curves() works on a formula-grouped fit", {
     data = d, family = "binomial", tref = 1))
   p <- plot_survival_curves(fit)
   expect_s3_class(p, "ggplot")
+})
+
+test_that("formula starts put baselines on intercepts, not slopes or contrasts", {
+  d <- data.frame(
+    species = factor(rep(c("a", "b"), each = 3)),
+    age = factor(rep(c("young", "old", "young"), 2)),
+    temp_c = seq(-1, 1, length.out = 6)
+  )
+  X_factorial <- model.matrix(~ species * age, d)
+  X_shape <- model.matrix(~ temp_c, d)
+  X_onehot <- model.matrix(~ 0 + species, d)
+
+  expect_equal(
+    freqTLS:::tls_formula_start(X_factorial, 36),
+    c(36, rep(0, ncol(X_factorial) - 1L))
+  )
+  expect_equal(freqTLS:::tls_formula_start(X_shape, log(5)), c(log(5), 0))
+  expect_equal(freqTLS:::tls_formula_start(X_onehot, 36), c(36, 36))
+})
+
+test_that("transformed predictors cannot silently remove input rows", {
+  d <- data.frame(x = c(1, -1, 4), temp = c(34, 36, 38))
+  expect_error(suppressWarnings(freqTLS:::tls_design_from_rhs(~ sqrt(x), d, "CTmax")),
+               "finite for every input row")
+  expect_error(freqTLS:::tls_design_from_rhs(
+    ~ I(ifelse(x == 1, NA_real_, x)), d, "log_z"),
+    "finite for every input row")
 })

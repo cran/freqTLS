@@ -20,7 +20,7 @@ Consumed by
 }
 \source{
 Brown shrimp lethal-TDT assay (Case Study 1), obtained from the
-\pkg{bayesTLS} package distribution by Noble, Arnold, and Pottier (2026),
+\pkg{bayesTLS} package distribution by Noble, Arnold, Nakagawa, and Pottier (2026),
 licensed CC BY 4.0. freqTLS retains the mortality proportion and documents
 its count reconstruction above. Raw file:
 \code{system.file("extdata", "data_lethal_TDT_brown_shrimp.csv", package = "freqTLS")}.
@@ -32,14 +32,9 @@ shrimp_lethal
 Replicate lethal-TDT trials for brown shrimp (\emph{Crangon crangon}). Each
 row is one tank of individuals exposed to a fixed assay temperature for a
 fixed duration; the response is the proportion that died. The model-ready
-frame for Case Study 1 (lethal endpoint).
-}
-\examples{
-std <- standardize_data(shrimp_lethal, temp = "Temperature_assay",
-                        duration = "Duration_exposure_hours",
-                        n_total = "N_individuals_after_trial",
-                        mortality = "Mortality_after_trial",
-                        random_effects = c("Date", "Tank"),
-                        duration_unit = "hours")
+fixture is retained for compatibility benchmarking. The source CSV was
+published in the historical \code{bayesTLS} Git repository. CRAN's freqTLS 0.1.0
+source archive includes the CSV and the reconstructed freqTLS data object.
 }
 \keyword{datasets}
+\keyword{internal}

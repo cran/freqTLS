@@ -1,52 +1,46 @@
-## ----include = FALSE----------------------------------------------------------
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>",
-  fig.width = 6,
-  fig.height = 4,
-  dpi = 96
-)
+## ----include=FALSE------------------------------------------------------------
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4.5, dpi = 96)
 
 ## ----setup--------------------------------------------------------------------
 library(freqTLS)
 
 ## ----data---------------------------------------------------------------------
 data(zebrafish_o2)
-zf <- subset(zebrafish_o2, ploidy == "diploid")
-table(zf$oxygen)
+zf <- droplevels(subset(
+  zebrafish_o2,
+  ploidy == "diploid" & oxygen %in% c("normoxia", "hyperoxia")
+))
+table(zf$oxygen, zf$temp)
 
 ## ----standardize--------------------------------------------------------------
-std <- standardize_data(
-  zf,
-  temp = "temp", duration = "duration_min",
-  n_total = "n_total", n_surv = "n_surv",
-  duration_unit = "minutes"
+zf_std <- standardize_data(
+  zf, temp = "temp", duration = "duration_min",
+  n_total = "n_total", n_surv = "n_surv", duration_unit = "minutes"
 )
+stopifnot(attr(zf_std, "tdt_meta")$duration_unit == "minutes")
 
 ## ----fit----------------------------------------------------------------------
-fit <- suppressWarnings(fit_4pl(
-  std,
+zf_fit <- fit_4pl(
+  zf_std,
   ctmax = ~ 0 + oxygen,
-  z     = ~ 0 + oxygen,
+  z = ~ 0 + oxygen,
+  low = ~ 0 + oxygen,
+  up = ~ 1,
+  k = ~ 1,
+  family = "beta_binomial",
   t_ref = 60,
-  family = "beta_binomial"
-))
-fit
+  method = "wald",
+  quiet = TRUE
+)
+diagnose_tdt_fit(zf_fit)
 
-## ----tls----------------------------------------------------------------------
-ox <- tls(fit, by = "oxygen", method = "wald")
-ox$summary
+## ----quantities---------------------------------------------------------------
+zf_tls <- tls(zf_fit, by = "oxygen", lethal = FALSE, method = "wald")
+zf_table <- zf_tls$summary
+names(zf_table)[names(zf_table) == "median"] <- "estimate"
+zf_table
 
-## ----ranking, echo = FALSE----------------------------------------------------
-ct <- ox$summary[ox$summary$quantity == "CTmax", ]
-ct <- ct[order(ct$median), ]
-
-## ----eye-ctmax, fig.height = 4.5, fig.alt = "Confidence Eyes for zebrafish CTmax by oxygen treatment: three pale confidence lenses with hollow point estimates, one per treatment, the freqTLS uncertainty display rather than a posterior density."----
-plot_confidence_eye(fit, parm = get_ctmax(fit)$parameter, method = "wald")
-
-## ----eye-z, fig.height = 4.5, fig.alt = "Confidence Eyes for zebrafish z (thermal sensitivity) by oxygen treatment: three pale confidence lenses with hollow point estimates."----
-plot_confidence_eye(fit, parm = get_z(fit)$parameter, method = "wald")
-
-## ----survival, fig.height = 4.5, fig.alt = "Fitted zebrafish survival curves under three oxygen treatments: survival probability declining with exposure duration, observed proportions overlaid."----
-plot_survival_curves(fit)
+## ----eye, fig.alt="Independently scaled Wald Confidence Eyes for zebrafish CTmax and z under normoxia and hyperoxia, shown as outlined lenses with hollow estimates."----
+plot_confidence_eye(zf_fit, parm = c("CTmax", "z"), method = "wald")
 

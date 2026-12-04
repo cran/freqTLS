@@ -2,7 +2,7 @@
 % Please edit documentation in R/fit_tls.R
 \name{fit_tls}
 \alias{fit_tls}
-\title{Fit a single-stage 4PL thermal-load-sensitivity model by maximum likelihood}
+\title{Fit a single-stage thermal-load-sensitivity model by maximum likelihood}
 \usage{
 fit_tls(
   x,
@@ -12,12 +12,18 @@ fit_tls(
   temp,
   group = NULL,
   family = c("beta_binomial", "binomial", "beta"),
-  tref = 1,
+  tref = NULL,
   start = NULL,
   control = list(),
   trace = FALSE,
   quiet = FALSE,
-  data = NULL
+  data = NULL,
+  left_censored = NULL,
+  censor_limit = NULL,
+  bounds = c(0, 1),
+  fixed_low = NULL,
+  fixed_up = NULL,
+  curve = "loglogistic"
 )
 }
 \arguments{
@@ -35,7 +41,7 @@ individuals). Required for the binomial and beta-binomial families; omit it
 for the \code{beta} family, whose response is already a proportion.}
 
 \item{time}{<\code{\link[rlang:args_data_masking]{data-masked}}> Column of exposure
-durations in the data's native unit (e.g. hours); used as
+durations in minutes; used as
 \code{log10(duration)} internally.}
 
 \item{temp}{<\code{\link[rlang:args_data_masking]{data-masked}}> Column of assay
@@ -50,8 +56,10 @@ ungrouped fit).}
 (a continuous proportion in \verb{(0, 1)}), or a \code{tls_family} object from
 \code{\link[=beta_binomial_tls]{beta_binomial_tls()}} / \code{\link[=binomial_tls]{binomial_tls()}} / \code{\link[=beta_tls]{beta_tls()}}.}
 
-\item{tref}{Reference time at which \code{CTmax} is defined, in the same unit as
-\code{time} (default \code{1}, i.e. CTmax at one time unit).}
+\item{tref}{Reference time at which \code{CTmax} is defined, in minutes. When
+\code{NULL} (the default), it is \code{60} minutes (one hour). Use
+\code{\link[=standardize_data]{standardize_data()}} to convert a raw duration column before fitting;
+bare formula/column data must already use minutes.}
 
 \item{start}{Optional named list of starting values on the internal
 (unconstrained) scale, overriding the defaults. Names must match the
@@ -59,10 +67,16 @@ parameters in \code{src/profile_tls.cpp} (\code{beta_low}, \code{beta_up}, \code
 \code{beta_CT}, \code{beta_logz}, \code{log_phi}).}
 
 \item{control}{List of optimiser controls; \code{optimizer} is passed to
-\code{\link[stats:nlminb]{stats::nlminb()}}'s \code{control}, and \code{trace} toggles optimiser output.}
+\code{\link[stats:nlminb]{stats::nlminb()}}'s \code{control}, and \code{trace} toggles optimiser output.
+Optimizer settings must be finite numeric values in their valid ranges;
+\code{scale} may be a positive numeric vector and is passed to \code{nlminb()};
+\code{scale.init} is one positive scalar, and \code{abs.tol = 0} disables the
+absolute convergence check. Integer controls must fit R's integer range.
+Unrecognised controls and Bayesian
+HMC settings such as \code{adapt_delta} and \code{max_treedepth} are rejected.}
 
-\item{trace}{Logical; print optimiser progress. A shortcut for
-\code{control$trace}.}
+\item{trace}{Logical scalar; print optimiser progress. \code{NA} and non-logical
+values are rejected. \code{TRUE} also enables \code{control$trace}.}
 
 \item{quiet}{Logical; if \code{TRUE}, suppress freqTLS's own data-adequacy and
 identifiability diagnostic warnings and messages (the few-groups, beta
@@ -73,6 +87,30 @@ Default \code{FALSE}.}
 \item{data}{Used only in the formula interface: the data frame the
 \code{\link[=tls_bf]{tls_bf()}} columns are resolved against. Ignored in the column interface
 (where the data frame is \code{x}).}
+
+\item{left_censored}{Optional non-missing logical vector marking Beta
+observations known only to lie below a detection limit. Supply it together
+with \code{censor_limit}; zero responses are never treated as censored
+automatically. On flagged rows \code{y} is a finite placeholder and the fit
+uses the probability below the limit.}
+
+\item{censor_limit}{Numeric scalar or one value per observation giving the
+explicit lower detection limit for \code{left_censored} Beta observations.
+Values must be finite and strictly between 0 and 1.}
+
+\item{bounds}{Finite ordered lower and upper limits for the asymptotes.
+Defaults to \code{c(0, 1)}.}
+
+\item{fixed_low}{Optional exact natural-scale value for the constant lower
+asymptote. It must stay below the estimated upper band.}
+
+\item{fixed_up}{Optional exact natural-scale value for the constant upper
+asymptote. It must stay above the estimated lower band. Fix both for a 2PL.}
+
+\item{curve}{Mean-survival curve: \code{"loglogistic"} (default), \code{"lognormal"},
+\code{"weibull1"}, or \code{"weibull2"}. This selects the curve shape independently
+of the response family. All curves use \code{mid} for the halfway point between
+\code{low} and \code{up}, so \code{CTmax} and \code{z} retain their relative-midpoint meaning.}
 }
 \value{
 An object of class \code{c("profile_tls", "tls_fit")}: a list with the
@@ -81,15 +119,22 @@ internal-scale MLE \code{par}, an \code{estimates} data frame of natural-scale
 parameters with standard errors, the \code{vcov} of the internal coordinates,
 the \code{logLik}, residual \code{df}, \code{AIC}, a \code{convergence} list
 (\code{code}/\code{pdHess}/\code{message}), the \code{name_map}, and the underlying TMB \code{obj},
-optimiser \code{opt}, and \code{sdreport}.
+optimiser \code{opt}, and \code{sdreport}. \verb{$curve} records the selected mean curve.
 }
 \description{
-\code{fit_tls()} fits the descending four-parameter logistic (4PL) thermal
-death-time model to survival-count data, parameterised \strong{directly in \code{CTmax}
-and \code{z}} (thermal sensitivity) so that both headline quantities can be
-profiled. Survival is modelled as a function of \code{log10(duration)}; the
-midpoint moves with temperature through \code{CTmax} and \code{z} (see
-\code{vignette("model-math")}).
+\code{fit_tls()} fits a descending thermal-survival model to binomial or
+beta-binomial counts, or to continuous proportions with the Beta family.
+The default mean curve is the four-parameter log-logistic curve; log-normal
+and two Weibull curves are opt-in alternatives. The model uses \code{CTmax} (the
+critical thermal maximum at reference time \code{tref}) and \code{z} (thermal
+sensitivity, degrees Celsius per decade of duration) as direct coordinates,
+so both headline quantities can be profiled. Survival is a function of
+\code{log10(duration)}, with its midpoint moving through \code{CTmax} and \code{z}. The
+default curve preserves the matched bayesTLS benchmark; optional curves use
+curve-specific steepness scales \code{k} (see \code{vignette("model-math")}). The
+thermal-load-sensitivity modelling framework was introduced by Daniel W. A.
+Noble, Pieter A. Arnold, Shinichi Nakagawa, and Patrice Pottier in
+\href{https://daniel1noble.github.io/bayesTLS/}{bayesTLS}.
 }
 \details{
 There are two equivalent interfaces. In the \strong{column interface}, columns are
@@ -100,24 +145,38 @@ response, the two axes, and the \code{CTmax} / \code{log_z} predictors. Both int
 feed the same likelihood engine, so a grouped formula fit and the matching
 \verb{group =} column fit are numerically identical.
 }
+\section{Experimental software}{
+
+\strong{Use freqTLS at your own risk.} Results and APIs may be incorrect or
+change. Users are responsible for checking their data, design, model
+specification, convergence, identifiability, diagnostics, and
+interpretation. Important analyses should be independently refitted and
+cross-checked with \href{https://daniel1noble.github.io/bayesTLS/}{bayesTLS}
+(\href{https://github.com/daniel1noble/bayesTLS}{source repository}). Agreement
+is a cross-check, not proof of correctness; shared data or model errors can
+make both packages agree.
+}
+
 \section{Before interpretation}{
 
 Run \code{\link[=check_tls]{check_tls()}} on the fitted object. Its help page maps every
 data-adequacy warning to a concrete design or analysis response.
-\code{vignette("profile-likelihood")} explains strict open profiles and the
-default bootstrap recovery attempt.
+\code{vignette("profile-likelihood")} explains open profiles and their method-
+specific fallbacks: bootstrap for fixed-effects fits and Wald for random-
+effects fits.
 }
 
 \examples{
-d <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+d <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                  CTmax = 36, z = 4, tref = 60, seed = 1)
 fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
-               family = "binomial", tref = 1)
+               family = "binomial", tref = 60)
 fit$estimates
 
 # The same fit through the formula interface:
 fit2 <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp)),
-  data = d, family = "binomial", tref = 1
+  data = d, family = "binomial", tref = 60
 )
 
 }

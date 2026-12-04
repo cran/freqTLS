@@ -14,13 +14,14 @@ library(freqTLS)
 set.seed(1)
 dat <- simulate_tls(
   temps  = seq(30, 42, by = 2),
-  times  = c(0.5, 1, 2, 4, 8),
+  times  = c(30, 60, 120, 240, 480),
   reps   = 3,
   n      = 20,
   CTmax  = 36,
   z      = 4,
   phi    = 50,
   family = "beta_binomial",
+  tref   = 60,
   seed   = 1
 )
 head(dat)
@@ -34,11 +35,12 @@ std <- standardize_data(
   temp     = "temp",
   duration = "duration",
   n_total  = "total",
-  n_surv   = "survived"
+  n_surv   = "survived",
+  duration_unit = "minutes"
 )
 
 ## ----fit----------------------------------------------------------------------
-fit <- fit_4pl(std, family = "beta_binomial", t_ref = 1)
+fit <- fit_4pl(std, family = "beta_binomial")
 fit
 
 ## ----fit-formula--------------------------------------------------------------
@@ -46,12 +48,32 @@ fit_f <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp)),
   data   = dat,
   family = "beta_binomial",
-  tref   = 1
+  tref   = 60
 )
-all.equal(coef(fit_f), coef(fit))
+stopifnot(isTRUE(all.equal(coef(fit_f), coef(fit), tolerance = 1e-8)))
 
 ## ----summary------------------------------------------------------------------
 summary(fit)
+
+## ----beta-censoring-----------------------------------------------------------
+beta_raw <- simulate_tls(
+  family = "beta", times = c(30, 60, 120, 240, 480), reps = 5,
+  CTmax = 36, z = 4, phi = 35, tref = 60, seed = 22
+)
+detection_limit <- 0.02
+beta_raw$limit <- detection_limit
+beta_raw$below_limit <- beta_raw$prop <= detection_limit
+beta_raw$recorded_prop <- ifelse(beta_raw$below_limit, detection_limit,
+                                 beta_raw$prop)
+stopifnot(any(beta_raw$below_limit))
+
+beta_std <- standardize_data(
+  beta_raw, temp = "temp", duration = "duration", proportion = "recorded_prop",
+  left_censored = "below_limit", censor_limit = "limit",
+  duration_unit = "minutes"
+)
+beta_fit <- fit_4pl(beta_std, family = "beta", t_ref = 60, quiet = TRUE)
+beta_fit
 
 ## ----tidy---------------------------------------------------------------------
 tidy_parameters(fit)
@@ -68,14 +90,16 @@ confint(fit, parm = c("CTmax", "z"), method = "wald")
 ## ----survival-curves, fig.alt = "Fitted 4PL survival curves: survival probability declining with exposure duration, one curve per assay temperature, with observed proportions as points."----
 plot_survival_curves(fit)
 
-## ----confidence-eye, fig.alt = "Confidence Eye plot: a pale lens spanning the profile-likelihood interval with a hollow point estimate, for CTmax and z."----
+## ----confidence-eye, fig.alt = "Confidence Eye plot: independently scaled pale outlined lenses spanning profile-likelihood intervals, with dark centre marks and hollow point estimates, for CTmax and z."----
 plot_confidence_eye(fit, parm = c("CTmax", "z"), method = "profile")
+profile_ci <- confint(fit, parm = c("CTmax", "z"), method = "profile")
+profile_ci[c("parameter", "method", "conf.status")]
 
 ## ----grouped------------------------------------------------------------------
 dat_grp <- simulate_tls(
-  temps = seq(30, 42, by = 2), times = c(0.5, 1, 2, 4, 8), reps = 3, n = 20,
+  temps = seq(30, 42, by = 2), times = c(30, 60, 120, 240, 480), reps = 3, n = 20,
   group = c("cool", "warm"), CTmax = c(34, 38), z = c(3, 5),
-  phi = 50, family = "beta_binomial", seed = 2
+  phi = 50, family = "beta_binomial", tref = 60, seed = 2
 )
 fit_grp <- fit_tls(
   tls_bf(
@@ -83,23 +107,24 @@ fit_grp <- fit_tls(
     CTmax ~ group,
     log_z ~ group
   ),
-  data = dat_grp, family = "beta_binomial", tref = 1
+  data = dat_grp, family = "beta_binomial", tref = 60
 )
+tidy_parameters(fit_grp)
 confint(fit_grp, c("CTmax:cool", "CTmax:warm", "z:cool", "z:warm"),
         method = "profile")
 
 ## ----random-effect------------------------------------------------------------
 dat_re <- simulate_tls(
-  temps = seq(30, 42, by = 2), times = c(0.5, 1, 2, 4, 8), reps = 2, n = 20,
+  temps = seq(30, 42, by = 2), times = c(30, 60, 120, 240, 480), reps = 2, n = 20,
   CTmax = 36, z = 4, phi = 50, family = "beta_binomial",
-  re_sd = 1.2, n_re_groups = 10, seed = 3
+  re_sd = 1.2, n_re_groups = 10, tref = 60, seed = 3
 )
 fit_re <- fit_tls(
   tls_bf(
     survived | trials(total) ~ time(duration) + temp(temp),
     CTmax ~ (1 | colony)
   ),
-  data = dat_re, family = "beta_binomial", tref = 1
+  data = dat_re, family = "beta_binomial", tref = 60
 )
 fit_re
 head(ranef(fit_re))

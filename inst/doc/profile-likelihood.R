@@ -12,9 +12,12 @@ library(freqTLS)
 
 ## ----profile-object-----------------------------------------------------------
 set.seed(1)
-dat <- simulate_tls(family = "beta_binomial", CTmax = 36, z = 4, phi = 50, seed = 1)
+dat <- simulate_tls(
+  family = "beta_binomial", CTmax = 36, z = 4, phi = 50,
+  times = c(30, 60, 120, 240, 480), tref = 60, seed = 1
+)
 fit <- fit_tls(dat, y = survived, n = total, time = duration, temp = temp,
-               family = "beta_binomial", tref = 1)
+               family = "beta_binomial", tref = 60)
 
 pc <- profile(fit, "CTmax")
 c(estimate = pc$estimate, conf.low = pc$conf.low, conf.high = pc$conf.high,
@@ -49,14 +52,14 @@ tidy_parameters(fit, method = "profile")[, c("parameter", "estimate", "conf.low"
 set.seed(7)
 sparse <- simulate_tls(
   temps  = c(35, 36),     # only two temperatures
-  times  = c(1, 2),       # only two durations
+  times  = c(30, 60),     # only two durations
   reps   = 2, n = 8,
   CTmax  = 36, z = 4,
-  family = "binomial", seed = 7
+  family = "binomial", tref = 60, seed = 7
 )
 sparse_fit <- suppressWarnings(
   fit_tls(sparse, y = survived, n = total, time = duration, temp = temp,
-          family = "binomial", tref = 1)
+          family = "binomial", tref = 60)
 )
 
 ## ----bootstrap-fallback-recipe, eval = FALSE----------------------------------
@@ -88,7 +91,7 @@ ci_strict <- tryCatch(
 ci_strict[, c("parameter", "conf.low", "conf.high", "estimate", "method",
               "conf.status")]
 
-## ----non-closing-eye, fig.alt = "Confidence Eye for a weakly identified fit: a hollow point estimate with no confidence lens, signalling that the profile did not close."----
+## ----non-closing-eye, fig.alt = "Confidence Eye for a weakly identified fit: an enlarged hollow point estimate with no confidence lens and a direct open-profile annotation, signalling that no finite confidence interval is available."----
 # fallback = FALSE so the eye refuses to draw a lens when the profile does not
 # close (a hollow point only), matching the honest non-closing contract above.
 suppressWarnings(plot_confidence_eye(sparse_fit, parm = "CTmax", method = "profile",
@@ -98,9 +101,19 @@ suppressWarnings(plot_confidence_eye(sparse_fit, parm = "CTmax", method = "profi
 cov_path <- system.file("extdata", "coverage_results.rds", package = "freqTLS")
 if (nzchar(cov_path)) {
   cov <- readRDS(cov_path)
+  coverage_table <- cov$coverage[, c(
+    "family", "n_converged", "CTmax_coverage", "z_coverage", "open_profiles"
+  )]
+  status_label <- if (identical(cov$meta$summary_schema, 2L)) {
+    "Open-profile fraction"
+  } else {
+    "Non-ok status fraction"
+  }
   knitr::kable(
-    cov$coverage, digits = 3,
-    caption = sprintf("Empirical coverage of 95%% profile CIs (nsim = %d; nominal 0.95).",
+    coverage_table, digits = 3,
+    col.names = c("Family", "Converged", "CTmax coverage", "z coverage",
+                  status_label),
+    caption = sprintf("Historical routed-interval coverage (nsim = %d; nominal 0.95).",
                       cov$meta$nsim)
   )
 }

@@ -342,38 +342,112 @@ code > span.er { color: #a61717; background-color: #e3d2d2; }
 
 
 <p>This vignette is the mathematical reference for <code>freqTLS</code>:
-the four-parameter logistic (4PL) thermal death-time curve, the direct
+its thermal-survival mean curves, the direct
 <code>CTmax</code>/<code>z</code> parameterisation, the disjoint-bounds
 asymptote transform, the relative-versus-absolute survival threshold,
-and the exact algebraic bridge to <a href="https://github.com/daniel1noble/bayesTLS"><code>bayesTLS</code></a>.
-The package’s implementation contract is tested against these equations;
-this vignette mirrors it and checks the bridge identities numerically
-(no Stan required). If you already trust that freqTLS and bayesTLS
-target the same fitted curve, you can skip straight to the worked
-examples in <code>vignette(&quot;freqTLS&quot;)</code> and
+and the algebraic bridge to <a href="https://github.com/daniel1noble/bayesTLS"><code>bayesTLS</code></a>.
+The thermal-load-sensitivity framework was introduced by Daniel W. A.
+Noble, Pieter A. Arnold, Shinichi Nakagawa, and Patrice Pottier in
+<code>bayesTLS</code>. The package’s implementation contract is tested
+against these equations; this vignette mirrors it and checks the bridge
+identities numerically (no Stan required). If you already understand the
+matched-configuration bridge to bayesTLS, you can skip straight to the
+worked examples in <code>vignette(&quot;freqTLS&quot;)</code> and
 <code>vignette(&quot;comparing-to-bayesTLS&quot;)</code>.</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(freqTLS)</span></code></pre></div>
-<div id="the-4pl-thermal-death-time-curve" class="section level2">
-<h2>The 4PL thermal death-time curve</h2>
-<p>Let <span class="math inline">\(d\)</span> be the exposure duration
-and <span class="math inline">\(\log d = \log_{10} d\)</span>. Survival
-probability follows the descending four-parameter logistic</p>
+<div id="the-default-log-logistic-thermal-death-time-curve" class="section level2">
+<h2>The default log-logistic thermal death-time curve</h2>
+<p>Let <span class="math inline">\(d\)</span> be exposure duration and
+<span class="math inline">\(\log d = \log_{10} d\)</span>. By default,
+survival follows the descending four-parameter log-logistic curve</p>
 <p><span class="math display">\[
 p = \mathrm{low} + \frac{\mathrm{up} - \mathrm{low}}{1 +
 \exp\!\big(k\,(\log_{10} d - \mathrm{mid})\big)},
-\qquad k = \exp(\log k).
+\qquad k = \exp(\ln k).
 \]</span></p>
 <ul>
 <li><span class="math inline">\(\mathrm{low}\)</span> is the lower
 asymptote (survival at long exposures),</li>
 <li><span class="math inline">\(\mathrm{up}\)</span> is the upper
 asymptote (survival at short exposures),</li>
-<li><span class="math inline">\(k &gt; 0\)</span> is the steepness,
-and</li>
+<li><span class="math inline">\(k &gt; 0\)</span> is the steepness; its
+internal coordinate is the natural logarithm <span class="math inline">\(\ln k\)</span>, and</li>
 <li><span class="math inline">\(\mathrm{mid}\)</span> is the midpoint on
 the <span class="math inline">\(\log_{10} d\)</span> axis.</li>
 </ul>
 <p>Survival is high at short durations and falls toward <span class="math inline">\(\mathrm{low}\)</span> at long durations.</p>
+</div>
+<div id="optional-mean-curves" class="section level2">
+<h2>Optional mean curves</h2>
+<p><code>fit_tls()</code> also fits a log-normal curve and two
+midpoint-centred Weibull curves. They use the same midpoint and
+asymptotes, but their normalized shapes and steepness scales differ. Let
+<span class="math inline">\(\eta = k(\log_{10} d -
+\mathrm{mid})\)</span> and <span class="math inline">\(q = (p -
+\mathrm{low})/(\mathrm{up} - \mathrm{low})\)</span>. The curve-specific
+maps are:</p>
+<table>
+<colgroup>
+<col width="33%" />
+<col width="33%" />
+<col width="33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Curve</th>
+<th align="left">Normalized survival <span class="math inline">\(q(\eta)\)</span></th>
+<th align="left">Inverse <span class="math inline">\(\eta(q)\)</span></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Log-logistic (default)</td>
+<td align="left"><span class="math inline">\(\operatorname{logit}^{-1}(-\eta)\)</span></td>
+<td align="left"><span class="math inline">\(-\operatorname{logit}(q)\)</span></td>
+</tr>
+<tr class="even">
+<td align="left">Log-normal</td>
+<td align="left"><span class="math inline">\(\Phi(-\eta)\)</span></td>
+<td align="left"><span class="math inline">\(-\Phi^{-1}(q)\)</span></td>
+</tr>
+<tr class="odd">
+<td align="left">Weibull type 1</td>
+<td align="left"><span class="math inline">\(\exp\{-\log(2)\exp(\eta)\}\)</span></td>
+<td align="left"><span class="math inline">\(\log\{-\log(q)/\log(2)\}\)</span></td>
+</tr>
+<tr class="even">
+<td align="left">Weibull type 2</td>
+<td align="left"><span class="math inline">\(1-\exp\{-\log(2)\exp(-\eta)\}\)</span></td>
+<td align="left"><span class="math inline">\(-\log\{-\log(1-q)/\log(2)\}\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>Every curve reaches halfway between <code>low</code> and
+<code>up</code> at <span class="math inline">\(\eta = 0\)</span>.
+Therefore <code>CTmax</code> still identifies the temperature where the
+relative midpoint occurs at <code>tref</code>, and <code>z</code> still
+controls how that midpoint moves with temperature. <code>k</code>
+depends on the selected curve, so compare its numerical value across
+families only after converting to a common slope definition.</p>
+<p>Use <code>fit_lognormal()</code>, <code>fit_weibull(type = 1)</code>,
+or <code>fit_weibull(type = 2)</code> to select an alternative. These
+wrappers set <code>curve</code> to <code>&quot;lognormal&quot;</code>,
+<code>&quot;weibull1&quot;</code>, and <code>&quot;weibull2&quot;</code>, respectively;
+<code>fit_tls()</code> accepts those same values when all other fitting
+arguments are held constant. Only the log-logistic default is matched to
+the bayesTLS benchmark. For example, simulate from and fit the
+log-normal model with:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>d_ln <span class="ot">&lt;-</span> <span class="fu">simulate_tls</span>(</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">curve =</span> <span class="st">&quot;lognormal&quot;</span>, <span class="at">temps =</span> <span class="fu">seq</span>(<span class="dv">32</span>, <span class="dv">40</span>, <span class="at">by =</span> <span class="dv">2</span>),</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  <span class="at">times =</span> <span class="fu">c</span>(<span class="dv">15</span>, <span class="dv">30</span>, <span class="dv">60</span>, <span class="dv">120</span>, <span class="dv">240</span>), <span class="at">reps =</span> <span class="dv">4</span>, <span class="at">n =</span> <span class="dv">80</span>,</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  <span class="at">CTmax =</span> <span class="dv">36</span>, <span class="at">z =</span> <span class="dv">4</span>, <span class="at">tref =</span> <span class="dv">60</span>, <span class="at">seed =</span> <span class="dv">2</span></span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>)</span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>fit_ln <span class="ot">&lt;-</span> <span class="fu">fit_lognormal</span>(</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>  d_ln, <span class="at">y =</span> survived, <span class="at">n =</span> total, <span class="at">time =</span> duration, <span class="at">temp =</span> temp,</span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">60</span></span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>)</span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>fit_ln<span class="sc">$</span>curve</span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co">#&gt; [1] &quot;lognormal&quot;</span></span></code></pre></div>
 </div>
 <div id="the-direct-ctmaxz-parameterisation" class="section level2">
 <h2>The direct <code>CTmax</code>/<code>z</code> parameterisation</h2>
@@ -384,36 +458,41 @@ design,</p>
 \mathrm{mid}_i = \log_{10}(t_\mathrm{ref}) - \frac{T_i -
 \mathrm{CTmax}_i}{z_i}.
 \]</span></p>
-<p>Two properties make this the right coordinate system for
-profiling:</p>
+<p>This parameterisation makes the two biological quantities direct
+model parameters, so profile likelihood can constrain them directly:</p>
 <ul>
 <li>At <span class="math inline">\(T_i = \mathrm{CTmax}_i\)</span>, the
 midpoint is exactly <span class="math inline">\(\log_{10}(t_\mathrm{ref})\)</span> — i.e.
 <code>CTmax</code> is the temperature at which the threshold crossing
 occurs at the reference time <span class="math inline">\(t_\mathrm{ref}\)</span>.</li>
 <li>The slope of the midpoint in temperature is <span class="math inline">\(\partial\,\mathrm{mid}/\partial T = -1/z\)</span>,
-so <code>z</code> is the change in temperature per decade (<span class="math inline">\(\log_{10}\)</span> unit) of exposure duration —
-the thermal sensitivity (degrees Celsius per decade).</li>
+so <code>z</code> is the change in temperature per order of magnitude (a
+one-unit change in <span class="math inline">\(\log_{10}\)</span>
+duration) — the thermal sensitivity in degrees Celsius per 10-fold
+change in exposure duration.</li>
 </ul>
-<p>Because <code>CTmax</code> and <code>z</code> are model coordinates
+<p>Because <code>CTmax</code> and <code>z</code> are model parameters
 (not derived afterwards), each can be profiled directly. We can check
 the two properties on a fitted model:</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
-<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">simulate_tls</span>(<span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">CTmax =</span> <span class="dv">36</span>, <span class="at">z =</span> <span class="dv">4</span>, <span class="at">seed =</span> <span class="dv">1</span>)</span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">fit_tls</span>(dat, <span class="at">y =</span> survived, <span class="at">n =</span> total, <span class="at">time =</span> duration, <span class="at">temp =</span> temp,</span>
-<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>               <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">1</span>)</span>
-<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>ct <span class="ot">&lt;-</span> <span class="fu">get_ctmax</span>(fit)<span class="sc">$</span>estimate</span>
-<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>zz <span class="ot">&lt;-</span> <span class="fu">get_z</span>(fit)<span class="sc">$</span>estimate</span>
-<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a></span>
-<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a><span class="co"># (1) midpoint at temp = CTmax equals log10(tref) = log10(1) = 0</span></span>
-<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="fu">predict</span>(fit, <span class="fu">data.frame</span>(<span class="at">temp =</span> ct, <span class="at">duration =</span> <span class="dv">1</span>), <span class="at">type =</span> <span class="st">&quot;midpoint&quot;</span>)</span>
-<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#&gt; [1] 0</span></span>
-<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a></span>
-<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="co"># (2) midpoint slope in temperature is -1/z</span></span>
-<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a>mids <span class="ot">&lt;-</span> <span class="fu">predict</span>(fit, <span class="fu">data.frame</span>(<span class="at">temp =</span> <span class="fu">c</span>(ct, ct <span class="sc">+</span> <span class="dv">1</span>), <span class="at">duration =</span> <span class="dv">1</span>), <span class="at">type =</span> <span class="st">&quot;midpoint&quot;</span>)</span>
-<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="fu">c</span>(<span class="at">slope =</span> <span class="fu">diff</span>(mids), <span class="at">minus_one_over_z =</span> <span class="sc">-</span><span class="dv">1</span> <span class="sc">/</span> zz)</span>
-<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt;            slope minus_one_over_z </span></span>
-<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#&gt;       -0.2501231       -0.2501231</span></span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1</span>)</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>dat <span class="ot">&lt;-</span> <span class="fu">simulate_tls</span>(</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">CTmax =</span> <span class="dv">36</span>, <span class="at">z =</span> <span class="dv">4</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="at">times =</span> <span class="fu">c</span>(<span class="dv">30</span>, <span class="dv">60</span>, <span class="dv">120</span>, <span class="dv">240</span>, <span class="dv">480</span>), <span class="at">tref =</span> <span class="dv">60</span>, <span class="at">seed =</span> <span class="dv">1</span></span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>)</span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">fit_tls</span>(dat, <span class="at">y =</span> survived, <span class="at">n =</span> total, <span class="at">time =</span> duration, <span class="at">temp =</span> temp,</span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>               <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">60</span>)</span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>ct <span class="ot">&lt;-</span> <span class="fu">get_ctmax</span>(fit)<span class="sc">$</span>estimate</span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>zz <span class="ot">&lt;-</span> <span class="fu">get_z</span>(fit)<span class="sc">$</span>estimate</span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a><span class="co"># (1) midpoint at temp = CTmax equals log10(tref) = log10(60)</span></span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a><span class="fu">predict</span>(fit, <span class="fu">data.frame</span>(<span class="at">temp =</span> ct, <span class="at">duration =</span> <span class="dv">60</span>), <span class="at">type =</span> <span class="st">&quot;midpoint&quot;</span>)</span>
+<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="co">#&gt; [1] 1.778151</span></span>
+<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a></span>
+<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a><span class="co"># (2) midpoint slope in temperature is -1/z</span></span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a>mids <span class="ot">&lt;-</span> <span class="fu">predict</span>(fit, <span class="fu">data.frame</span>(<span class="at">temp =</span> <span class="fu">c</span>(ct, ct <span class="sc">+</span> <span class="dv">1</span>), <span class="at">duration =</span> <span class="dv">60</span>), <span class="at">type =</span> <span class="st">&quot;midpoint&quot;</span>)</span>
+<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a><span class="fu">c</span>(<span class="at">slope =</span> <span class="fu">diff</span>(mids), <span class="at">minus_one_over_z =</span> <span class="sc">-</span><span class="dv">1</span> <span class="sc">/</span> zz)</span>
+<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a><span class="co">#&gt;            slope minus_one_over_z </span></span>
+<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a><span class="co">#&gt;       -0.2501231       -0.2501231</span></span></code></pre></div>
 </div>
 <div id="disjoint-bounds-asymptotes" class="section level2">
 <h2>Disjoint-bounds asymptotes</h2>
@@ -438,14 +517,13 @@ therefore gives a valid ordered pair <span class="math inline">\(\ell
 unconstrained and smooth, which keeps the optimiser and the profiles
 well-behaved, and it matches bayesTLS exactly so the two packages share
 the asymptote contract.</p>
-<p>Under this parameterisation <code>up</code> has its own coordinate
-<span class="math inline">\(\beta_\mathrm{up}\)</span>, just like
-<code>low</code>. <code>freqTLS</code> nonetheless reports
-<code>up</code> with the delta-method Wald interval: its profile path is
-not yet wired for <span class="math inline">\(\beta_\mathrm{up}\)</span>
-(the work is symmetric with <code>low</code>, simply not yet
-implemented), and it says so. Every other parameter is profiled on its
-single coordinate. The full table of coordinates and links:</p>
+<p>Under this parameterisation <code>up</code> is fitted through its own
+coordinate <span class="math inline">\(\beta_\mathrm{up}\)</span>, just
+as <code>low</code> is fitted through <span class="math inline">\(\beta_\mathrm{low}\)</span>. The limitation
+concerns interval computation, not fitting: freqTLS does not yet profile
+<span class="math inline">\(\beta_\mathrm{up}\)</span>, so it reports a
+delta-method Wald interval for <code>up</code> (or a bootstrap interval
+when requested). The full table of parameters and links:</p>
 <table>
 <thead>
 <tr class="header">
@@ -468,7 +546,7 @@ single coordinate. The full table of coordinates and links:</p>
 <tr class="odd">
 <td><code>k</code></td>
 <td><code>beta_logk</code></td>
-<td>log</td>
+<td>natural log (<code>ln</code>)</td>
 </tr>
 <tr class="even">
 <td><code>CTmax</code> (per group)</td>
@@ -491,12 +569,16 @@ single coordinate. The full table of coordinates and links:</p>
 <div id="relative-versus-absolute-thresholds" class="section level2">
 <h2>Relative versus absolute thresholds</h2>
 <p>A “lethal time” such as the LT<span class="math inline">\(_{50}\)</span> is the duration at which survival
-crosses a target probability. There are two conventions:</p>
+crosses a target probability. There are two conventions. A
+<strong>relative threshold</strong> is a position between the fitted
+asymptotes; an <strong>absolute threshold</strong> is a fixed survival
+probability on the response scale:</p>
 <ul>
 <li><strong>Relative</strong> (the <code>freqTLS</code> default): the
-target is interpreted relative to the fitted asymptotes, so <span class="math inline">\(p = 0.5\)</span> means halfway between
-<code>low</code> and <code>up</code> — which is exactly the 4PL midpoint
-<span class="math inline">\(\mathrm{mid}\)</span>. This is the
+target is interpreted relative to the fitted asymptotes, so relative
+fraction <span class="math inline">\(0.5\)</span> means halfway between
+<code>low</code> and <code>up</code> — which is exactly the mean-curve
+midpoint <span class="math inline">\(\mathrm{mid}\)</span>. This is the
 configuration that matches the <code>bayesTLS</code>
 <code>target_surv = &quot;relative&quot;</code> setting and is what the benchmark
 uses (see <code>vignette(&quot;comparing-to-bayesTLS&quot;)</code>).</li>
@@ -504,22 +586,26 @@ uses (see <code>vignette(&quot;comparing-to-bayesTLS&quot;)</code>).</li>
 probability, requiring <span class="math inline">\(p\)</span> to lie
 strictly between <code>low</code> and <code>up</code>.</li>
 </ul>
-<p><code>derive_lt()</code> solves the 4PL for the crossing duration at
-a temperature, and <code>plot_tdt_curve()</code> plots the relative
-midpoint crossing against temperature. On the <span class="math inline">\(\log_{10} d\)</span> axis the relative-threshold
-crossing is the line <span class="math inline">\(\log_{10} d =
-\mathrm{mid}(T) = \log_{10}(t_\mathrm{ref}) - (T -
-\mathrm{CTmax})/z\)</span>, whose slope is <span class="math inline">\(-1/z\)</span> — the classic log-linear thermal
-death-time line.</p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="co"># LT50 (relative midpoint) at three temperatures, in hours</span></span>
-<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="fu">derive_lt</span>(fit, <span class="at">p =</span> <span class="fl">0.5</span>, <span class="at">temp =</span> <span class="fu">c</span>(<span class="dv">35</span>, <span class="dv">36</span>, <span class="dv">37</span>))</span>
-<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a><span class="co">#&gt; [1] 1.6998018 0.9555978 0.5372198</span></span></code></pre></div>
+<p><code>derive_lt()</code> solves the selected mean curve for the
+duration at which survival reaches its numeric absolute probability
+<code>p</code>, which must lie strictly between <code>low</code> and
+<code>up</code>. At the relative midpoint, use
+<code>p = (low + up) / 2</code>; <code>plot_tdt_curve()</code> uses that
+midpoint by default and can plot another valid absolute <code>p</code>.
+On the <span class="math inline">\(\log_{10} d\)</span> axis the
+relative-threshold crossing is the line <span class="math inline">\(\log_{10} d = \mathrm{mid}(T) =
+\log_{10}(t_\mathrm{ref}) - (T - \mathrm{CTmax})/z\)</span>, whose slope
+is <span class="math inline">\(-1/z\)</span> — the classic log-linear
+thermal death-time line.</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="co"># Absolute 50% survival at three temperatures, in minutes</span></span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a><span class="fu">derive_lt</span>(fit, <span class="at">p =</span> <span class="fl">0.5</span>, <span class="at">temp =</span> <span class="fu">c</span>(<span class="dv">35</span>, <span class="dv">36</span>, <span class="dv">37</span>))</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="co">#&gt; [1] 101.98811  57.33587  32.23319</span></span></code></pre></div>
 </div>
 <div id="the-bridge-to-bayestls" class="section level2">
 <h2>The bridge to bayesTLS</h2>
-<p><code>bayesTLS</code> fits the same 4PL but, in its constant-shape
-configuration (<code>temp_effects = &quot;mid&quot;</code>), parameterises the
-midpoint as a line in temperature,</p>
+<p>For the matched constant-shape log-logistic configuration
+(<code>temp_effects = &quot;mid&quot;</code>), <code>bayesTLS</code> parameterises
+the midpoint as a line in temperature,</p>
 <p><span class="math display">\[
 \mathrm{mid}(T) = b_{\mathrm{mid,Intercept}} + b_{\mathrm{mid},T_c}\,(T
 - \bar T),
@@ -544,33 +630,40 @@ z = -\frac{1}{\beta_1}, \qquad
 \mathrm{CTmax} = \bar T + \frac{\log_{10}(t_\mathrm{ref}) -
 \beta_0}{\beta_1}.
 \]</span></p>
-<p>These are exactly the <code>bayesTLS</code> identities. The
-reparameterisation shares <code>(low, up, k)</code> and is smooth and
-invertible (the Jacobian is nonsingular while <code>z</code> is finite),
-so the two models have the <strong>same likelihood, the same fitted
-curve, and the same maximum-likelihood estimate</strong> under the
-matched constant-shape, relative-threshold configuration. The only
-difference is that <code>CTmax</code> and <code>z</code> are coordinates
-in <code>freqTLS</code>, hence directly profile-able.</p>
+<p>These are the midpoint-line identities used by <code>bayesTLS</code>.
+The reparameterisation shares <code>(low, up, k)</code> and is smooth
+and invertible while <code>z</code> is finite. Therefore a matched
+log-logistic, constant-shape, relative-threshold likelihood has the same
+fitted curve under either coordinate system. Current
+<code>bayesTLS</code> also offers direct CTmax/z parameterisation and an
+absolute-threshold option; numerical comparisons must still match data,
+formulas, bounds, threshold, and random-effect structure. freqTLS’s
+distinct contribution is maximum-likelihood fitting with direct
+profile-likelihood targets.</p>
 <p>We can verify the bridge numerically without <code>bayesTLS</code>.
 Fit the midpoint line directly from the model’s own predicted midpoints
 (linear in <span class="math inline">\(T\)</span>), then recover
 <code>CTmax</code> and <code>z</code> from the slope and intercept:</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>Tbar <span class="ot">&lt;-</span> <span class="fu">mean</span>(<span class="fu">c</span>(<span class="dv">35</span>, <span class="dv">37</span>))               <span class="co"># any centring temperature works</span></span>
-<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>mids <span class="ot">&lt;-</span> <span class="fu">predict</span>(fit, <span class="fu">data.frame</span>(<span class="at">temp =</span> <span class="fu">c</span>(<span class="dv">35</span>, <span class="dv">37</span>), <span class="at">duration =</span> <span class="dv">1</span>), <span class="at">type =</span> <span class="st">&quot;midpoint&quot;</span>)</span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>beta1 <span class="ot">&lt;-</span> <span class="fu">diff</span>(mids) <span class="sc">/</span> <span class="dv">2</span>               <span class="co"># slope in T  (= -1/z)</span></span>
-<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>beta0 <span class="ot">&lt;-</span> mids[<span class="dv">1</span>] <span class="sc">-</span> beta1 <span class="sc">*</span> (<span class="dv">35</span> <span class="sc">-</span> Tbar) <span class="co"># intercept at T = Tbar</span></span>
-<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a></span>
-<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>z_recovered     <span class="ot">&lt;-</span> <span class="sc">-</span><span class="dv">1</span> <span class="sc">/</span> beta1</span>
-<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>ctmax_recovered <span class="ot">&lt;-</span> Tbar <span class="sc">+</span> (<span class="fu">log10</span>(<span class="dv">1</span>) <span class="sc">-</span> beta0) <span class="sc">/</span> beta1</span>
-<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a></span>
-<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a><span class="fu">rbind</span>(</span>
-<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a>  <span class="at">fitted    =</span> <span class="fu">c</span>(<span class="at">CTmax =</span> ct, <span class="at">z =</span> zz),</span>
-<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a>  <span class="at">recovered =</span> <span class="fu">c</span>(<span class="at">CTmax =</span> ctmax_recovered, <span class="at">z =</span> z_recovered)</span>
-<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a>)</span>
-<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a><span class="co">#&gt;              CTmax        z</span></span>
-<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a><span class="co">#&gt; fitted    35.92586 3.998031</span></span>
-<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a><span class="co">#&gt; recovered 35.92586 3.998031</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>Tbar <span class="ot">&lt;-</span> <span class="fu">mean</span>(<span class="fu">c</span>(<span class="dv">35</span>, <span class="dv">37</span>))               <span class="co"># any centring temperature works</span></span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>mids <span class="ot">&lt;-</span> <span class="fu">predict</span>(fit, <span class="fu">data.frame</span>(<span class="at">temp =</span> <span class="fu">c</span>(<span class="dv">35</span>, <span class="dv">37</span>), <span class="at">duration =</span> <span class="dv">60</span>), <span class="at">type =</span> <span class="st">&quot;midpoint&quot;</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>beta1 <span class="ot">&lt;-</span> <span class="fu">diff</span>(mids) <span class="sc">/</span> <span class="dv">2</span>               <span class="co"># slope in T  (= -1/z)</span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>beta0 <span class="ot">&lt;-</span> mids[<span class="dv">1</span>] <span class="sc">-</span> beta1 <span class="sc">*</span> (<span class="dv">35</span> <span class="sc">-</span> Tbar) <span class="co"># intercept at T = Tbar</span></span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a>z_recovered     <span class="ot">&lt;-</span> <span class="sc">-</span><span class="dv">1</span> <span class="sc">/</span> beta1</span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a>ctmax_recovered <span class="ot">&lt;-</span> Tbar <span class="sc">+</span> (<span class="fu">log10</span>(fit<span class="sc">$</span>tref) <span class="sc">-</span> beta0) <span class="sc">/</span> beta1</span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a></span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a><span class="fu">stopifnot</span>(</span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a>  <span class="fu">isTRUE</span>(<span class="fu">all.equal</span>(<span class="fu">unname</span>(ctmax_recovered), <span class="fu">unname</span>(ct), <span class="at">tolerance =</span> <span class="dv">1</span>e<span class="sc">-</span><span class="dv">10</span>)),</span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a>  <span class="fu">isTRUE</span>(<span class="fu">all.equal</span>(<span class="fu">unname</span>(z_recovered), <span class="fu">unname</span>(zz), <span class="at">tolerance =</span> <span class="dv">1</span>e<span class="sc">-</span><span class="dv">10</span>))</span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a>)</span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a></span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a><span class="fu">rbind</span>(</span>
+<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a>  <span class="at">fitted    =</span> <span class="fu">c</span>(<span class="at">CTmax =</span> ct, <span class="at">z =</span> zz),</span>
+<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a>  <span class="at">recovered =</span> <span class="fu">c</span>(<span class="at">CTmax =</span> ctmax_recovered, <span class="at">z =</span> z_recovered)</span>
+<span id="cb5-17"><a href="#cb5-17" tabindex="-1"></a>)</span>
+<span id="cb5-18"><a href="#cb5-18" tabindex="-1"></a><span class="co">#&gt;              CTmax        z</span></span>
+<span id="cb5-19"><a href="#cb5-19" tabindex="-1"></a><span class="co">#&gt; fitted    35.92586 3.998031</span></span>
+<span id="cb5-20"><a href="#cb5-20" tabindex="-1"></a><span class="co">#&gt; recovered 35.92586 3.998031</span></span></code></pre></div>
 <p>The recovered <code>CTmax</code> and <code>z</code> match the fitted
 values to numerical precision, confirming that the direct
 parameterisation and the <code>bayesTLS</code> line are two coordinate

@@ -7,20 +7,39 @@
 \title{freqTLS: Frequentist Inference for Thermal Load Sensitivity Models}
 \description{
 \code{freqTLS} is a maximum-likelihood / profile-likelihood complement to the
-Bayesian \code{bayesTLS} package. It fits single-stage four-parameter logistic
-(4PL) thermal-load-sensitivity (thermal death-time) models via Template Model
-Builder (\code{TMB}), parameterised directly in \code{CTmax} and \code{z}
-(thermal sensitivity), so that both headline quantities can be profiled. It
-returns prior-free, asymmetry-respecting profile-likelihood confidence
-intervals for binomial and beta-binomial survival-count data.
+Bayesian \code{bayesTLS} package. Its default is the single-stage log-logistic
+(4PL) thermal-load-sensitivity model; optional log-normal and midpoint-
+centred Weibull mean curves are also available through \code{fit_tls()}. TMB
+fits each model parameterised directly in \code{CTmax} and \code{z}
+(thermal sensitivity), so that both quantities can be profiled. It
+returns prior-free Wald, profile-likelihood, or parametric-bootstrap
+confidence intervals for binomial and beta-binomial survival counts and the
+experimental Beta continuous-proportion family. Formula shape effects,
+limited random intercepts, and deterministic heat-injury prediction are also
+experimental; censored-time, hurdle-productivity, posterior, and fitted
+repair models remain outside freqTLS.
 }
+\section{Experimental software}{
+
+\strong{Use freqTLS at your own risk.} Results and APIs may be incorrect or
+change. Users are responsible for checking their data, design, model
+specification, convergence, identifiability, diagnostics, and
+interpretation. Important analyses should be independently refitted and
+cross-checked with the Bayesian sister package
+\href{https://daniel1noble.github.io/bayesTLS/}{bayesTLS} (\href{https://github.com/daniel1noble/bayesTLS}{source repository}). Agreement is a
+cross-check, not proof of correctness; shared data or model errors can make
+both packages agree.
+}
+
 \section{Credit and origins}{
 
 The thermal-load-sensitivity modelling framework and the direct mapping from
-the 4PL midpoint slope to \code{z} and \code{CTmax} are due to Noble, Arnold and Pottier
-(the \code{bayesTLS} package). \code{freqTLS} contributes the TMB maximum-likelihood
-likelihood, the direct \code{CTmax}/\code{log_z} reparameterisation, and the
-profile-likelihood machinery. Engineering patterns are adapted from \code{drmTMB}
+the log-logistic midpoint slope to \code{z} and \code{CTmax} are from Noble, Arnold,
+Nakagawa and Pottier (\code{bayesTLS}). \code{freqTLS} contributes the TMB
+likelihood, the direct \code{CTmax}/\code{log_z} reparameterisation,
+alternative midpoint-centred mean curves, and the profile-likelihood
+machinery. Exact curve equivalence to \code{bayesTLS} applies to the log-logistic
+configuration. Engineering patterns are adapted from \code{drmTMB}
 (GPL-3) with attribution in the relevant source files.
 }
 
@@ -34,13 +53,13 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Shinichi Nakagawa \email{itchyshin@gmail.com} (\href{https://orcid.org/0000-0002-7765-5182}{ORCID}) [copyright holder]
+\strong{Maintainer}: Shinichi Nakagawa \email{itchyshin@gmail.com} (\href{https://orcid.org/0000-0002-7765-5182}{ORCID}) (co-author of the bayesTLS framework) [copyright holder]
 
 Authors:
 \itemize{
-  \item Shinichi Nakagawa \email{itchyshin@gmail.com} (\href{https://orcid.org/0000-0002-7765-5182}{ORCID}) [copyright holder]
-  \item Pieter A. Arnold (\href{https://orcid.org/0000-0002-6158-7752}{ORCID}) (co-author of the bayesTLS framework)
+  \item Shinichi Nakagawa \email{itchyshin@gmail.com} (\href{https://orcid.org/0000-0002-7765-5182}{ORCID}) (co-author of the bayesTLS framework) [copyright holder]
   \item Patrice Pottier (\href{https://orcid.org/0000-0003-2106-6597}{ORCID}) (co-author of the bayesTLS framework)
+  \item Pieter A. Arnold (\href{https://orcid.org/0000-0002-6158-7752}{ORCID}) (co-author of the bayesTLS framework)
   \item Daniel W. A. Noble (\href{https://orcid.org/0000-0001-9460-8743}{ORCID}) (senior author of the bayesTLS thermal-load-sensitivity framework)
 }
 

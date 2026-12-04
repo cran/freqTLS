@@ -345,26 +345,29 @@ sensitivity: strengths, weaknesses, and the blurry line</h1>
 <div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">library</span>(freqTLS)</span></code></pre></div>
 <p>This vignette is for a thermal biologist deciding
 <strong>how</strong> to fit a thermal-load- sensitivity (TLS) model, not
-just <strong>which package</strong>. <code>freqTLS</code> (maximum
-likelihood, profile-likelihood intervals) and <a href="https://github.com/daniel1noble/bayesTLS"><code>bayesTLS</code></a>
-(Bayesian, posterior intervals) fit the <em>same</em> four-parameter
-logistic thermal-death-time model. They are complementary lenses on one
-model, and the choice between them is really a choice between two ways
-of handling the same hard realities: weak data, weak identifiability,
-and non-convergence. The aim here is an honest account of the trade-offs
-— including the uncomfortable fact, developed at the end, that the
-“prior-free” frequentist path quietly uses prior-like machinery of its
-own.</p>
+just <strong>which package</strong>. The modelling framework was
+introduced by Daniel W. A. Noble, Pieter A. Arnold, and Patrice Pottier
+in <a href="https://github.com/daniel1noble/bayesTLS"><code>bayesTLS</code></a>.
+<code>freqTLS</code> uses maximum likelihood and profile-likelihood
+confidence intervals; <code>bayesTLS</code> uses Bayesian posterior
+inference. For a matched 4PL specification, they can describe the same
+curve, but they are not interchangeable interfaces. The aim here is an
+honest account of trade-offs under weak data, weak identification, and
+non-convergence.</p>
 <p>It builds <strong>without Stan</strong>: the <code>freqTLS</code>
 fits run live, while the Bayesian comparison and the coverage evidence
 are read from cached simulations rather than recomputed.</p>
 <div id="one-model-two-inferential-philosophies" class="section level2">
 <h2>One model, two inferential philosophies</h2>
-<p>Both packages fit survival as a 4PL curve in
-<code>log10(duration)</code> whose midpoint moves with temperature
-through <code>CTmax</code> (the critical thermal maximum) and
-<code>z</code> (thermal sensitivity). They differ only in <strong>how
-they turn data into a statement about the parameters</strong>:</p>
+<p>In the matched relative, constant-shape configuration, both packages
+fit survival as a 4PL curve in <code>log10(duration)</code> whose
+midpoint moves with temperature through <code>CTmax</code> (the critical
+thermal maximum at <code>tref</code>) and <code>z</code> (thermal
+sensitivity, degrees Celsius per order-of-magnitude change in duration).
+Current <code>bayesTLS</code> also offers direct CTmax/z
+parameterisation and richer shape models. The packages differ in
+<strong>how they turn data into a statement about the
+parameters</strong>:</p>
 <ul>
 <li><strong><code>freqTLS</code> (likelihood).</strong> It maximises the
 likelihood and inverts the likelihood-ratio test to get a
@@ -377,11 +380,11 @@ likelihood with a <strong>prior</strong> to get a
 interval</strong> — a probability statement about the parameter,
 conditional on the prior.</li>
 </ul>
-<p>On strong data these agree closely — on the brown-shrimp benchmark
-the two packages’ <code>CTmax</code> estimates differ by only about 0.07
-°C (cached in <code>benchmark_vs_bayes.rds</code>; the full three-way
-comparison, which adds the classical two-stage method, is in
-<code>vignette(&quot;comparing-to-bayesTLS&quot;)</code>). They diverge exactly
+<p>On strong synthetic data these often agree closely. The canonical
+paired comparison first locks the same data, response family, formulas,
+bounds, grouping structure, threshold, and resolved reference time, then
+reports the actual difference; see
+<code>vignette(&quot;comparing-to-bayesTLS&quot;)</code>. They can diverge exactly
 where the data are weak and the prior starts to do the work — which is
 precisely where you most need to know what is data and what is
 assumption.</p>
@@ -432,12 +435,12 @@ assumption.</li>
 </ul>
 <div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="co"># Sparse design: few temperatures, so the CTmax/z slope is weakly identified.</span></span>
 <span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>sparse <span class="ot">&lt;-</span> <span class="fu">simulate_tls</span>(</span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  <span class="at">temps =</span> <span class="fu">c</span>(<span class="dv">35</span>, <span class="dv">36</span>), <span class="at">times =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">4</span>), <span class="at">reps =</span> <span class="dv">2</span>, <span class="at">n =</span> <span class="dv">20</span>,</span>
-<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  <span class="at">CTmax =</span> <span class="dv">36</span>, <span class="at">z =</span> <span class="dv">4</span>, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">seed =</span> <span class="dv">11</span></span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  <span class="at">temps =</span> <span class="fu">c</span>(<span class="dv">35</span>, <span class="dv">36</span>), <span class="at">times =</span> <span class="fu">c</span>(<span class="dv">30</span>, <span class="dv">240</span>), <span class="at">reps =</span> <span class="dv">2</span>, <span class="at">n =</span> <span class="dv">20</span>,</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>  <span class="at">CTmax =</span> <span class="dv">36</span>, <span class="at">z =</span> <span class="dv">4</span>, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">60</span>, <span class="at">seed =</span> <span class="dv">11</span></span>
 <span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>)</span>
 <span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>fit_sparse <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">fit_tls</span>(</span>
 <span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>  sparse, <span class="at">y =</span> survived, <span class="at">n =</span> total, <span class="at">time =</span> duration, <span class="at">temp =</span> temp,</span>
-<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">1</span></span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">60</span></span>
 <span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>))</span>
 <span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co"># freqTLS says so: a profile that does not close returns NA on the open side</span></span>
 <span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co"># (here with the prior-free bootstrap fallback turned off to show the raw signal).</span></span>
@@ -445,7 +448,7 @@ assumption.</li>
 <span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt; # A tibble: 1 × 8</span></span>
 <span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt;   parameter conf.low conf.high estimate level method  scale conf.status</span></span>
 <span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;        &lt;dbl&gt;     &lt;dbl&gt;    &lt;dbl&gt; &lt;dbl&gt; &lt;chr&gt;   &lt;chr&gt; &lt;chr&gt;      </span></span>
-<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#&gt; 1 z               NA        NA     2.95  0.95 profile log   open_both</span></span></code></pre></div>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#&gt; 1 z               NA        NA     2.34  0.95 profile log   open_both</span></span></code></pre></div>
 <p>Neither behaviour is “right” in the abstract. The point is that they
 answer different questions: <em>what do the data alone support?</em>
 versus <em>what should I believe, given the data and my prior?</em>
@@ -646,20 +649,20 @@ prior on the variance component (Chung, Rabe-Hesketh, Dorie, Gelman
 &amp; Liu, 2013).</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="co"># Data-poor colonies (few assays each) so partial pooling has work to do.</span></span>
 <span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>d_re <span class="ot">&lt;-</span> <span class="fu">simulate_tls</span>(</span>
-<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">temps =</span> <span class="fu">c</span>(<span class="dv">34</span>, <span class="dv">36</span>, <span class="dv">38</span>), <span class="at">times =</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">4</span>), <span class="at">reps =</span> <span class="dv">1</span>, <span class="at">n =</span> <span class="dv">8</span>,</span>
-<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="at">CTmax =</span> <span class="dv">36</span>, <span class="at">z =</span> <span class="dv">4</span>, <span class="at">re_sd =</span> <span class="fl">1.5</span>, <span class="at">n_re_groups =</span> <span class="dv">12</span>, <span class="at">seed =</span> <span class="dv">42</span></span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">temps =</span> <span class="fu">c</span>(<span class="dv">34</span>, <span class="dv">36</span>, <span class="dv">38</span>), <span class="at">times =</span> <span class="fu">c</span>(<span class="dv">60</span>, <span class="dv">240</span>), <span class="at">reps =</span> <span class="dv">1</span>, <span class="at">n =</span> <span class="dv">8</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="at">CTmax =</span> <span class="dv">36</span>, <span class="at">z =</span> <span class="dv">4</span>, <span class="at">re_sd =</span> <span class="fl">1.5</span>, <span class="at">n_re_groups =</span> <span class="dv">12</span>, <span class="at">tref =</span> <span class="dv">60</span>, <span class="at">seed =</span> <span class="dv">42</span></span>
 <span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>)</span>
 <span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="co"># Partial pooling: a random intercept shrinks the colony effects toward 0.</span></span>
 <span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>fit_re <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">fit_tls</span>(</span>
 <span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>  <span class="fu">tls_bf</span>(survived <span class="sc">|</span> <span class="fu">trials</span>(total) <span class="sc">~</span> <span class="fu">time</span>(duration) <span class="sc">+</span> <span class="fu">temp</span>(temp),</span>
 <span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>         CTmax <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> colony)),</span>
-<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>  <span class="at">data =</span> d_re, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">1</span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>  <span class="at">data =</span> d_re, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">60</span></span>
 <span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a>))</span>
 <span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a>blup <span class="ot">&lt;-</span> <span class="fu">ranef</span>(fit_re)<span class="sc">$</span>estimate</span>
 <span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="co"># No pooling: a fixed CTmax per colony (the unshrunk per-group estimates).</span></span>
 <span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a>fit_fix <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">fit_tls</span>(</span>
 <span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a>  d_re, <span class="at">y =</span> survived, <span class="at">n =</span> total, <span class="at">time =</span> duration, <span class="at">temp =</span> temp,</span>
-<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a>  <span class="at">group =</span> colony, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">1</span></span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a>  <span class="at">group =</span> colony, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">60</span></span>
 <span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a>))</span>
 <span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a>ct_fix <span class="ot">&lt;-</span> fit_fix<span class="sc">$</span>estimates<span class="sc">$</span>estimate[<span class="fu">startsWith</span>(fit_fix<span class="sc">$</span>estimates<span class="sc">$</span>parameter, <span class="st">&quot;CTmax:&quot;</span>)]</span>
 <span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a><span class="co"># The Gaussian prior on b_g (scale sigma_CTmax) pulls the spread in.</span></span>

@@ -29,19 +29,22 @@ get_tcrit_draws(et)
 A tibble (see \code{\link[=extract_tdt]{extract_tdt()}} for the column contract).
 }
 \description{
-Twins of the bayesTLS \verb{get_*_summary} / \verb{get_*_draws} accessors. \verb{*_summary}
-returns the median + interval tibble; \verb{*_draws} returns the per-replicate
-(bootstrap) tibble — the frequentist analogue of posterior draws.
+Analogues of the bayesTLS \verb{get_*_summary} / \verb{get_*_draws} accessors. \verb{*_summary}
+returns the maximum-likelihood point estimate (in the compatibility-named
+\verb{*_median} column) and its bootstrap-percentile interval. \verb{*_draws} returns
+one derived estimate from each parametric-bootstrap refit; these are resampled
+frequentist estimates, not posterior draws.
 }
 \examples{
 \donttest{
-raw <- simulate_tls(family = "binomial", CTmax = 36, z = 4, seed = 1)
+raw <- simulate_tls(family = "binomial", times = c(30, 60, 120, 240, 480),
+                    CTmax = 36, z = 4, tref = 60, seed = 1)
 dat <- standardize_data(
   raw, temp = "temp", duration = "duration",
-  n_total = "total", n_surv = "survived"
+  n_total = "total", n_surv = "survived", duration_unit = "minutes"
 )
-fit <- fit_4pl(dat, family = "binomial", t_ref = 1, quiet = TRUE)
-tdt <- extract_tdt(fit, nboot = 10, seed = 1)
+fit <- fit_4pl(dat, family = "binomial", t_ref = 60, quiet = TRUE)
+tdt <- extract_tdt(fit, nboot = 50, seed = 1)
 get_z_summary(tdt)
 get_ctmax_draws(tdt)
 }

@@ -6,7 +6,7 @@ two_stage_example_data <- function(seed = 1) {
   simulate_tls(
     family = "binomial", temps = seq(30, 42, by = 2),
     times = c(0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100),
-    reps = 4, n = 50, CTmax = 36, z = 4, seed = seed
+    reps = 4, n = 50, CTmax = 36, z = 4, tref = 1, seed = seed
   )
 }
 
@@ -22,13 +22,13 @@ test_that("two-stage (binomial) recovers CTmax/z and reports normal + t interval
   expect_equal(st2$summary$CTmax, 36, tolerance = 1.0)
   expect_equal(st2$settings$t_ref, 60)
   expect_equal(st2$settings$time_multiplier, 60)
-  expect_equal(st2$summary$CTmax_1hr, st2$summary$CTmax)
+  expect_null(st2$summary[["CTmax_1hr"]])
   expect_gt(st2$summary$r_squared, 0.9)
 
   ci <- ts_ci(st2, method = "delta")
   expect_true(all(c("point", "lower", "upper", "lower_t", "upper_t", "se") %in% names(ci$z)))
   expect_true(all(is.finite(unlist(ci$CTmax))))
-  expect_equal(ci$CTmax_1hr, ci$CTmax)
+  expect_null(ci[["CTmax_1hr"]])
   # The small-sample t interval is wider than the normal interval (Daniel's audit
   # point: with few Stage-1 temperatures the t correction matters).
   expect_lt(ci$z$lower_t, ci$z$lower)

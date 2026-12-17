@@ -27,25 +27,32 @@ fit_4pl(
   fixed_up = NULL,
   fix_asymptotes = NULL,
   lower = NULL,
-  upper = NULL
+  upper = NULL,
+  data2 = NULL,
+  compat = c("freqTLS", "bayesTLS_1.3.0"),
+  temp_effects = NULL,
+  random_effects = NULL,
+  curve = "loglogistic"
 )
 }
 \arguments{
 \item{data}{Output of \code{\link[=standardize_data]{standardize_data()}}. The current function records
 input units there; for data created by an older release with a non-minute
 standardized-unit marker, \code{fit_4pl()} converts durations to minutes and
-reports the conversion.}
+reports the conversion. Beta data standardized by bayesTLS 1.3.0 can
+supply the \code{censored} column and lower \code{detection_limit} metadata for the
+same left-censored likelihood.}
 
 \item{ctmax, z, up, low, k, by}{Direct-mode formula interface; see
 \code{\link[=make_4pl_formula]{make_4pl_formula()}}. \code{by} gives fixed cell means for both \code{ctmax} and \code{z}.
 When \code{ctmax} and \code{z} are both supplied, their fixed-effect right-hand sides
-must produce the same model-matrix columns; their optional random-intercept
+may use different fixed predictors. Their optional random-intercept
 terms may differ.}
 
 \item{threshold}{\code{"relative"} (default; CTmax/z at the curve midpoint) or
 \code{"absolute"} (at the \code{p}-survival level). The fitting backbone currently
 accepts only \code{"relative"}; obtain absolute-threshold quantities post fit
-with \code{\link[=extract_tdt]{extract_tdt()}} and \code{target_surv = "absolute"}.}
+with \code{\link[=tls]{tls()}} and \code{target_surv = "absolute"}.}
 
 \item{p}{Survival level for the absolute threshold (default 0.5).}
 
@@ -103,9 +110,30 @@ and a named numeric vector fixes selected values within their bands.}
 \item{lower, upper}{Optional bayesTLS-compatible aliases for the lower and
 upper endpoints of \code{bounds}; omitted endpoints retain 0 and 1. These
 aliases cannot be combined with a non-default \code{bounds} value.}
+
+\item{data2}{Named list containing known covariance matrices referenced by
+\code{gr(group, cov = A)} in \code{ctmax} or \code{z}.}
+
+\item{compat}{Defaults to \code{"freqTLS"}. With \code{"bayesTLS_1.3.0"}, omitted
+shapes gain a \code{temp_c} slope. They inherit the fixed predictors from
+\code{ctmax}, or from \code{z} when \code{ctmax} is omitted, crossed with \code{temp_c}.
+An explicit formula or fixed asymptote takes precedence.}
+
+\item{temp_effects}{For the midpoint shorthand, names of coordinates that
+vary with temperature. Include \code{"mid"} to estimate thermal sensitivity.
+For example, \code{"mid"} shares all three shapes across temperature. Omitted
+shapes named in the vector gain a \code{temp_c} slope. Explicit shape formulas
+and the \code{by} shorthand take precedence. Direct mode uses its formulas.}
+
+\item{random_effects}{Optional character vector of midpoint random-intercept
+grouping columns or terms such as \code{"(1 | batch)"}. With shared z, these
+are expressed as CTmax random intercepts. In direct mode or with \code{by}, use
+an explicit \code{ctmax} formula to specify the desired variance structure.}
+
+\item{curve}{The mean-curve family, as in \code{\link[=fit_tls]{fit_tls()}}.}
 }
 \value{
-A \code{freq_tls} object: a list with \verb{$fit} (the engine fit), \verb{$data},
+A \code{freq_tls} workflow with \verb{$call}, \verb{$fit} (the engine fit), \verb{$data},
 \verb{$formula}, and \verb{$meta} (threshold, t_ref, bounds, temp_mean, response_type,
 family, grouped, moderators, method).
 }
@@ -126,6 +154,14 @@ cross-checked with \href{https://daniel1noble.github.io/bayesTLS/}{bayesTLS}
 (\href{https://github.com/daniel1noble/bayesTLS}{source repository}). Agreement
 is a cross-check, not proof of correctness; shared data or model errors can
 make both packages agree.
+}
+
+\section{Matching a grouped constant-shape fit}{
+
+Use explicit cell-mean formulas for the midpoint coordinates and set all
+three shape formulas to \code{~ 1} in both packages. For example,
+\code{bayesTLS::fit_4pl(std, ctmax = ~ 0 + group, z = ~ 0 + group, low = ~ 1, up = ~ 1, k = ~ 1)}
+matches the corresponding constant-shape specification in freqTLS.
 }
 
 \section{Before interpretation}{

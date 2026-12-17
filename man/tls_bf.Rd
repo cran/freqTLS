@@ -36,19 +36,19 @@ omit defaults to \code{~ 1}. Each of \code{low}, \code{up}, and \code{log_k} may
 \strong{own} design independently — a grouping factor (\code{low ~ group}), a
 continuous covariate (\code{log_k ~ body_size}), or an intercept — and need not
 share one factor or match the headline-parameter grouping. \code{CTmax} and \code{log_z}
-accept fixed-effect formulas but must produce the same model-matrix columns
-(for example, use \verb{CTmax ~ group, log_z ~ group}); their supported random-
-intercept groupings may differ. \code{CTmax} accepts multiple additive independent
+also accept independent fixed-effect formulas (for example,
+\verb{CTmax ~ group, log_z ~ 1}). Their supported random-intercept groupings may
+differ. \code{CTmax} accepts multiple additive independent
 intercepts, such as \code{CTmax ~ 1 + (1 | plant) + (1 | meas_day)}, when they
 encode distinct grouping partitions. Aliased grouping columns are rejected
 because only the sum of their variances is identifiable. \code{log_z},
-\code{low}, and \code{log_k} accept at most one grouping factor each. All random
-intercepts are independent; putting the same grouping factor on two or more
-coordinates fits separate variances (no correlation term) and warns. Random
-intercepts are not supported on the upper asymptote \code{up}. Phylogenetic
-covariance structures (for
-example, \code{gr(species, cov = tree)}) are not implemented; use \code{bayesTLS} for
-that model.
+\code{low}, and \code{log_k} accept at most one grouping factor each. Ordinary random-intercept terms use
+independent group effects. Putting the same grouping factor on two or more
+coordinates fits separate variances (no cross-coordinate correlation) and warns. Random
+intercepts are not supported on the upper asymptote \code{up}. A known covariance
+matrix may be supplied on \code{CTmax} or \code{log_z} using
+\code{(1 | gr(species, cov = A))} and \code{data2 = list(A = A)} in \code{\link[=fit_tls]{fit_tls()}}.
+At most one matrix-backed term is supported per coordinate.
 }
 \section{Parser provenance}{
 

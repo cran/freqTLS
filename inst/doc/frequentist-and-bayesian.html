@@ -346,8 +346,8 @@ sensitivity: strengths, weaknesses, and the blurry line</h1>
 <p>This vignette is for a thermal biologist deciding
 <strong>how</strong> to fit a thermal-load- sensitivity (TLS) model, not
 just <strong>which package</strong>. The modelling framework was
-introduced by Daniel W. A. Noble, Pieter A. Arnold, and Patrice Pottier
-in <a href="https://github.com/daniel1noble/bayesTLS"><code>bayesTLS</code></a>.
+described by Daniel W. A. Noble, Pieter A. Arnold, Shinichi Nakagawa,
+and Patrice Pottier and implemented in <a href="https://github.com/daniel1noble/bayesTLS"><code>bayesTLS</code></a>.
 <code>freqTLS</code> uses maximum likelihood and profile-likelihood
 confidence intervals; <code>bayesTLS</code> uses Bayesian posterior
 inference. For a matched 4PL specification, they can describe the same
@@ -526,48 +526,40 @@ shares that caution.</p>
 </div>
 <div id="does-the-interval-actually-cover-small-sample-calibration" class="section level2">
 <h2>Does the interval actually cover? Small-sample calibration</h2>
-<p>A confidence interval is only worth the name if it contains the truth
-at the advertised rate. That is a <em>checkable</em> claim — and, unlike
-the Bayesian path whose calibration is entangled with the prior, the
-frequentist path lets us check it cleanly: simulate data from a known
-<code>CTmax</code> and <code>z</code>, refit, and count how often the
-nominal 95% interval covers the generating value.</p>
-<p>The asymptotic theory behind a likelihood interval is exact only as
-the sample grows. In small samples the curvature-based standard error is
-a little too small and the normal / chi-squared reference a little too
-generous, so the naive interval comes out <strong>too narrow and
-under-covers</strong>. <code>freqTLS</code> corrects this with the
-<strong>Bates–Watts profile-t</strong> calibration: it refers the
-signed-root likelihood statistic to a <em>t</em> distribution with the
-residual degrees of freedom of the fit
-(<code>df = n_obs − n_parameters</code>) rather than to a standard
-normal. This widens the Wald and profile intervals precisely when the
-sample is small, and not at all when it is large (Bates &amp; Watts,
-1988).</p>
-<p>The pay-off, measured over ~500 simulated datasets per cell (cached
-in <code>calibration_results.rds</code>):</p>
+<p>The table estimates how often a nominal 95% <strong>Wald confidence
+interval for <code>CTmax</code></strong> contained the generating value
+in three simulated binomial designs. Within each design, the study
+compared Wald intervals computed from the same estimates and standard
+errors. One used a standard normal critical value and the other used a
+Student’s <em>t</em> critical value with the fit’s residual degrees of
+freedom. Of the 500 simulated datasets per design, the table includes
+converged fits with positive-definite Hessians and finite standard
+errors.</p>
 <table>
-<caption>95% confidence-interval coverage for CTmax (nominal 0.95), over
-~500 simulated datasets per cell. Monte-Carlo SE ≈ 0.01.</caption>
+<caption>Wald confidence-interval coverage for CTmax (nominal 0.95)
+among usable fits. Monte Carlo SE ≈ 0.01.</caption>
 <colgroup>
+<col width="10%" />
+<col width="17%" />
 <col width="14%" />
-<col width="14%" />
-<col width="28%" />
-<col width="28%" />
-<col width="14%" />
+<col width="23%" />
+<col width="16%" />
+<col width="17%" />
 </colgroup>
 <thead>
 <tr class="header">
-<th align="left">Sample size</th>
-<th align="right">Residual df</th>
-<th align="left">Coverage (Wald, z-ref)</th>
-<th align="left">Coverage (Wald, t-ref)</th>
+<th align="left">Design</th>
+<th align="right">Usable fits</th>
+<th align="right">Median df</th>
+<th align="left">Normal coverage</th>
+<th align="left">t coverage</th>
 <th align="left">Extra width</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
 <td align="left">small</td>
+<td align="right">494</td>
 <td align="right">10</td>
 <td align="left">0.927</td>
 <td align="left">0.964</td>
@@ -575,6 +567,7 @@ in <code>calibration_results.rds</code>):</p>
 </tr>
 <tr class="even">
 <td align="left">medium</td>
+<td align="right">499</td>
 <td align="right">35</td>
 <td align="left">0.946</td>
 <td align="left">0.964</td>
@@ -582,6 +575,7 @@ in <code>calibration_results.rds</code>):</p>
 </tr>
 <tr class="odd">
 <td align="left">large</td>
+<td align="right">500</td>
 <td align="right">100</td>
 <td align="left">0.970</td>
 <td align="left">0.970</td>
@@ -589,28 +583,17 @@ in <code>calibration_results.rds</code>):</p>
 </tr>
 </tbody>
 </table>
-<p>At <code>df ≈ 10</code> the asymptotic 95% interval covers only about
-93% of the time; the t-calibration restores it to ~96%, at the cost of
-~14% extra width. By <code>df ≈ 100</code> the two references coincide
-(<code>t ≈ z</code>) and the correction costs essentially nothing. The
-widening is therefore self-cancelling: it pays for the small-sample
-optimism of the asymptotics, then steps out of the way as data
-accumulate.</p>
-<p>The coverages above are for the <strong>Wald</strong> interval, where
-the <em>z</em>-versus-<em>t</em> reference is a clean one-line change.
-The default <strong>profile</strong> interval inherits the <em>same</em>
-small-sample correction — its cutoff is the squared <em>t</em> quantile
-<code>qt(df)^2</code> rather than <code>qchisq(level, 1)</code> — so it
-tracks the Wald <em>t</em>-reference column, not the
-asymptotic-<em>z</em> one.</p>
-<p>This bears on the Bayesian comparison in two ways. First, it is the
-honest basis for the “confidence” label of the previous section — here
-the coverage is <em>measured</em>, not assumed. Second, it is itself a
-mild small-sample adjustment, a frequentist cousin of the regularisation
-discussed next: a correction that leans on the <em>t</em> distribution
-much as a weakly informative prior leans on its scale. The difference is
-that this one is explicit, validated by simulation, and disappears as
-the sample grows.</p>
+<p>In the small design (median residual degrees of freedom of 10), the
+normal-reference Wald interval covered the generating <code>CTmax</code>
+in 92.7% of 494 usable fits. The <em>t</em>-reference interval covered
+it in 96.4% and was about 14% wider on average. In the largest design,
+both covered 97.0% of fits and the <em>t</em>-reference interval
+averaged about 1% more width.</p>
+<p>The profile calculation uses a squared <em>t</em> critical value to
+find the endpoints on a reoptimised likelihood curve (Bates &amp; Watts,
+1988). Profile coverage requires its own simulation. <a href="profile-likelihood.html#calibration-how-well-do-the-intervals-cover">Profile
+likelihood coverage</a> describes the separate simulation and the limits
+of its historical results.</p>
 </div>
 <div id="the-blurry-line-clamping-shrinkage-and-penalties-as-implicit-priors" class="section level2">
 <h2>The blurry line: clamping, shrinkage, and penalties as implicit
@@ -650,27 +633,28 @@ prior on the variance component (Chung, Rabe-Hesketh, Dorie, Gelman
 <div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="co"># Data-poor colonies (few assays each) so partial pooling has work to do.</span></span>
 <span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>d_re <span class="ot">&lt;-</span> <span class="fu">simulate_tls</span>(</span>
 <span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">temps =</span> <span class="fu">c</span>(<span class="dv">34</span>, <span class="dv">36</span>, <span class="dv">38</span>), <span class="at">times =</span> <span class="fu">c</span>(<span class="dv">60</span>, <span class="dv">240</span>), <span class="at">reps =</span> <span class="dv">1</span>, <span class="at">n =</span> <span class="dv">8</span>,</span>
-<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="at">CTmax =</span> <span class="dv">36</span>, <span class="at">z =</span> <span class="dv">4</span>, <span class="at">re_sd =</span> <span class="fl">1.5</span>, <span class="at">n_re_groups =</span> <span class="dv">12</span>, <span class="at">tref =</span> <span class="dv">60</span>, <span class="at">seed =</span> <span class="dv">42</span></span>
-<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>)</span>
-<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="co"># Partial pooling: a random intercept shrinks the colony effects toward 0.</span></span>
-<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>fit_re <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">fit_tls</span>(</span>
-<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>  <span class="fu">tls_bf</span>(survived <span class="sc">|</span> <span class="fu">trials</span>(total) <span class="sc">~</span> <span class="fu">time</span>(duration) <span class="sc">+</span> <span class="fu">temp</span>(temp),</span>
-<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>         CTmax <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> colony)),</span>
-<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>  <span class="at">data =</span> d_re, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">60</span></span>
-<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a>))</span>
-<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a>blup <span class="ot">&lt;-</span> <span class="fu">ranef</span>(fit_re)<span class="sc">$</span>estimate</span>
-<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="co"># No pooling: a fixed CTmax per colony (the unshrunk per-group estimates).</span></span>
-<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a>fit_fix <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">fit_tls</span>(</span>
-<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a>  d_re, <span class="at">y =</span> survived, <span class="at">n =</span> total, <span class="at">time =</span> duration, <span class="at">temp =</span> temp,</span>
-<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a>  <span class="at">group =</span> colony, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">60</span></span>
-<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a>))</span>
-<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a>ct_fix <span class="ot">&lt;-</span> fit_fix<span class="sc">$</span>estimates<span class="sc">$</span>estimate[<span class="fu">startsWith</span>(fit_fix<span class="sc">$</span>estimates<span class="sc">$</span>parameter, <span class="st">&quot;CTmax:&quot;</span>)]</span>
-<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a><span class="co"># The Gaussian prior on b_g (scale sigma_CTmax) pulls the spread in.</span></span>
-<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a><span class="fu">c</span>(<span class="at">no_pooling_sd =</span> <span class="fu">round</span>(<span class="fu">sd</span>(ct_fix <span class="sc">-</span> <span class="fu">mean</span>(ct_fix)), <span class="dv">2</span>),</span>
-<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a>  <span class="at">partial_pooling_sd =</span> <span class="fu">round</span>(<span class="fu">sd</span>(blup), <span class="dv">2</span>),</span>
-<span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a>  <span class="at">sigma_CTmax =</span> <span class="fu">round</span>(fit_re<span class="sc">$</span>estimates<span class="sc">$</span>estimate[fit_re<span class="sc">$</span>estimates<span class="sc">$</span>parameter <span class="sc">==</span> <span class="st">&quot;sigma_CTmax&quot;</span>], <span class="dv">2</span>))</span>
-<span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a><span class="co">#&gt;      no_pooling_sd partial_pooling_sd        sigma_CTmax </span></span>
-<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a><span class="co">#&gt;               2.32               1.48               1.48</span></span></code></pre></div>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="at">CTmax =</span> <span class="dv">36</span>, <span class="at">z =</span> <span class="dv">4</span>, <span class="at">re_sd =</span> <span class="fl">1.5</span>, <span class="at">n_re_groups =</span> <span class="dv">12</span>, <span class="at">re_group_name =</span> <span class="st">&quot;colony&quot;</span>,</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>  <span class="at">tref =</span> <span class="dv">60</span>, <span class="at">seed =</span> <span class="dv">42</span></span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>)</span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a><span class="co"># Partial pooling: a random intercept shrinks the colony effects toward 0.</span></span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>fit_re <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">fit_tls</span>(</span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>  <span class="fu">tls_bf</span>(survived <span class="sc">|</span> <span class="fu">trials</span>(total) <span class="sc">~</span> <span class="fu">time</span>(duration) <span class="sc">+</span> <span class="fu">temp</span>(temp),</span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>         CTmax <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> colony)),</span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a>  <span class="at">data =</span> d_re, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">60</span></span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a>))</span>
+<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a>blup <span class="ot">&lt;-</span> <span class="fu">ranef</span>(fit_re)<span class="sc">$</span>estimate</span>
+<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a><span class="co"># No pooling: a fixed CTmax per colony (the unshrunk per-group estimates).</span></span>
+<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a>fit_fix <span class="ot">&lt;-</span> <span class="fu">suppressWarnings</span>(<span class="fu">fit_tls</span>(</span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a>  d_re, <span class="at">y =</span> survived, <span class="at">n =</span> total, <span class="at">time =</span> duration, <span class="at">temp =</span> temp,</span>
+<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a>  <span class="at">group =</span> colony, <span class="at">family =</span> <span class="st">&quot;binomial&quot;</span>, <span class="at">tref =</span> <span class="dv">60</span></span>
+<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a>))</span>
+<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a>ct_fix <span class="ot">&lt;-</span> fit_fix<span class="sc">$</span>estimates<span class="sc">$</span>estimate[<span class="fu">startsWith</span>(fit_fix<span class="sc">$</span>estimates<span class="sc">$</span>parameter, <span class="st">&quot;CTmax:&quot;</span>)]</span>
+<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a><span class="co"># The Gaussian prior on b_g (scale sigma_CTmax) pulls the spread in.</span></span>
+<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a><span class="fu">c</span>(<span class="at">no_pooling_sd =</span> <span class="fu">round</span>(<span class="fu">sd</span>(ct_fix <span class="sc">-</span> <span class="fu">mean</span>(ct_fix)), <span class="dv">2</span>),</span>
+<span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a>  <span class="at">partial_pooling_sd =</span> <span class="fu">round</span>(<span class="fu">sd</span>(blup), <span class="dv">2</span>),</span>
+<span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a>  <span class="at">sigma_CTmax =</span> <span class="fu">round</span>(fit_re<span class="sc">$</span>estimates<span class="sc">$</span>estimate[fit_re<span class="sc">$</span>estimates<span class="sc">$</span>parameter <span class="sc">==</span> <span class="st">&quot;sigma_CTmax&quot;</span>], <span class="dv">2</span>))</span>
+<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a><span class="co">#&gt;      no_pooling_sd partial_pooling_sd        sigma_CTmax </span></span>
+<span id="cb3-25"><a href="#cb3-25" tabindex="-1"></a><span class="co">#&gt;               2.39               1.48               1.48</span></span></code></pre></div>
 <p>Here the spread of the colony effects is pulled in from the
 no-pooling fit (a separate <code>CTmax</code> per colony) to the shrunk
 random-effect BLUPs — the Gaussian prior <code>b_g ~ N(0, sigma)</code>

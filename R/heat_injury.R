@@ -60,10 +60,8 @@ tls_resolve_heat_injury_options <- function(target_surv, t_c, repair,
 #' analogue of `bayesTLS::predict_heat_injury()`: given a fitted thermal-load-
 #' sensitivity curve and a temperature time-series (a "trace"), it accumulates
 #' thermal damage as a fraction of the lethal dose and reads survival back off the
-#' fitted survival curve. It does **not** fit an injury or repair model -- fitting injury /
-#' repair dynamics remains a `bayesTLS` concern (the complementary boundary);
-#' `predict_heat_injury()` only predicts injury from the already-fitted survival
-#' curve. For a random-effects fit it uses the population curve and does not add
+#' fitted survival curve. Supply repair parameters explicitly to evaluate a
+#' repair scenario. For a random-effects fit it uses the population curve and does not add
 #' a fitted group BLUP (best linear unbiased predictor; see [ranef()]).
 #'
 #' @details
@@ -90,13 +88,13 @@ tls_resolve_heat_injury_options <- function(target_surv, t_c, repair,
 #'
 #' The trace `time` and the fit's duration / `tref` **must share a time unit**.
 #' Supported fits use minutes, so `trace_unit = NULL` means that trace time is
-#' already in minutes. Supply `trace_unit` to convert hours, seconds, or days to
+#' already in minutes. Omitting `trace_unit` prints this assumption. Supply `trace_unit` to convert hours, seconds, or days to
 #' minutes. With `irreversible = TRUE` (default)
 #' survival is monotone non-increasing. A damage cutoff `t_c` (for example from
 #' [derive_tcrit()]) sets the damage rate to zero at or below `t_c`.
-#' `low`, `up`, and `k` formulas are evaluated at each trace temperature.
-#' Bootstrap confidence envelopes currently require constant or cell-mean shape
-#' designs.
+#' By default, `low`, `up`, and `k` formulas are evaluated at the fitted
+#' centering temperature. Set `shape = "varying"` to evaluate them at each trace
+#' temperature. [heat_injury_envelope()] applies the same rule to each refit.
 #'
 #' This integrator is forward Euler (left-endpoint, per actual step), not the
 #' single-`dt` scheme some implementations use; irregular traces are integrated
@@ -117,8 +115,10 @@ tls_resolve_heat_injury_options <- function(target_surv, t_c, repair,
 #'   from [fit_4pl()].
 #' @param trace A data frame with numeric columns `time` (strictly increasing,
 #'   at least two rows) and `temp` (degrees C).
-#' @param group Optional single group level (grouped fits only; required when the
-#'   fit is grouped).
+#' @param group One observed group level for a single-factor grouped fit. Supply
+#'   the group here or as a predictor value in `cell`.
+#' @param cell Optional named list or one-row data frame of fitted predictor
+#'   values beyond the trace temperature and group.
 #' @param target_surv Optional absolute survival threshold defining one lethal
 #'   dose: a single probability strictly between the fitted lower and upper
 #'   asymptotes. `NULL` (default) uses the project-default relative threshold (the
@@ -133,6 +133,8 @@ tls_resolve_heat_injury_options <- function(target_surv, t_c, repair,
 #'   `repair_pars`.
 #' @param irreversible Logical; if `TRUE` (default) survival is monotone
 #'   non-increasing (mortality does not reverse even if dose is repaired).
+#' @param shape Evaluate the shape at the fitted centering temperature
+#'   (constant, default) or at each trace temperature (varying).
 #' @param T_c,trace_unit,irreversible_mortality,repair_pars Compatibility
 #'   aliases for `t_c`, trace time units, `irreversible`, and `repair`. `T_c`
 #'   and `t_c` cannot both be supplied. `trace_unit` accepts the same unit
@@ -145,7 +147,8 @@ tls_resolve_heat_injury_options <- function(target_surv, t_c, repair,
 #'   `target_surv = "absolute"` selects 0.5. `repair_pars` accepts either
 #'   freqTLS parameter names or the uppercase names used by bayesTLS.
 #'
-#' @return A data frame with columns `time`, `temp`, `dose` (cumulative, as a
+#' @return A data frame with columns `time_min`, `time` (an alias for `time_min`),
+#'   `temp`, `dose` (cumulative, as a
 #'   fraction of the lethal dose), `injury` (`dose * 100`, percent), and
 #'   `survival`.
 #'
@@ -158,13 +161,15 @@ tls_resolve_heat_injury_options <- function(target_surv, t_c, repair,
 #'                family = "binomial", tref = 60)
 #' trace <- data.frame(time = seq(0, 2, by = 0.05),
 #'                     temp = 34 + 6 * sin(seq(0, 2, by = 0.05)))
-#' head(predict_heat_injury(fit, trace))
+#' head(predict_heat_injury(fit, trace, trace_unit = "hours"))
 #' @export
 predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
                                 t_c = NULL, repair = NULL, irreversible = TRUE,
                                 T_c = NULL, trace_unit = NULL,
                                 irreversible_mortality = NULL,
-                                repair_pars = NULL) {
+                                repair_pars = NULL,
+                                shape = c("constant", "varying"), cell = NULL) {
+  shape <- match.arg(shape)
   irreversible_missing <- missing(irreversible)
   options <- tls_resolve_heat_injury_options(
     target_surv, t_c, repair, irreversible, T_c,
@@ -190,9 +195,15 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
   if (!is.numeric(time) || !is.numeric(temp)) {
     cli::cli_abort("{.code trace$time} and {.code trace$temp} must be numeric.")
   }
+  if (missing(trace_unit)) {
+    cli::cli_inform("Assuming trace time is in minutes. Set {.arg trace_unit} explicitly if your trace uses another unit.")
+  }
   if (!is.null(trace_unit)) time <- time * tls_minutes_multiplier(trace_unit)
   if (anyNA(time) || anyNA(temp)) {
     cli::cli_abort("{.arg trace} must not contain missing values.")
+  }
+  if (any(!is.finite(time)) || any(!is.finite(temp))) {
+    cli::cli_abort("{.arg trace} must contain finite times and temperatures.")
   }
   n <- nrow(trace)
   if (n < 2L) {
@@ -202,36 +213,22 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
     cli::cli_abort("{.code trace$time} must be strictly increasing.")
   }
 
-  # Resolve parameters at every trace temperature because shape formulas may vary.
-  nd <- data.frame(temp = temp)
-  if (!is.null(group)) {
-    group <- as.character(group)
-    if (length(group) != 1L) cli::cli_abort("{.arg group} must be a single group level.")
-    nd$group <- group
-  }
-  pars <- tls_predict_pars(object, nd)
-  low <- pars$low
-  up <- pars$up
-  k <- pars$k
+  cell <- tls_validate_band_cell(cell, object)
+  group_source <- tls_band_group_source(object)
+  group <- tls_band_group(object, cell, group_source, group)
+  nd <- tls_band_newdata(data.frame(temp = temp), cell, object, group_source, group)
+  pars <- tls_heat_injury_pars(object, nd, shape)
 
-  # Survival target defining one lethal dose. NULL is the project-default
-  # relative threshold (the curve midpoint, q = 0); an explicit target_surv
-  # shifts the lethal time and the dose -> survival map by the inverse curve / k so that
-  # dose = 1 reaches `target_surv` (an absolute threshold).
-  if (is.null(target_surv)) {
-    q <- 0
-  } else {
+  if (!is.null(target_surv)) {
     if (!is.numeric(target_surv) || length(target_surv) != 1L) {
       cli::cli_abort("{.arg target_surv} must be a single survival probability or {.code NULL}.")
     }
-    if (is.na(target_surv) || any(target_surv <= low | target_surv >= up)) {
+    if (!is.finite(target_surv) || !tls_heat_target_available(target_surv, pars)) {
       cli::cli_abort(c(
         "{.arg target_surv} must lie strictly between the fitted asymptotes.",
-        i = "Lower asymptote {.val {round(low, 4)}}, upper asymptote {.val {round(up, 4)}}; got {.val {target_surv}}."
+        i = "Lower asymptote {.val {round(range(pars$low), 4)}}, upper asymptote {.val {round(range(pars$up), 4)}}; got {.val {target_surv}}."
       ))
     }
-    q <- -tls_curve_eta_between(target_surv, low, up,
-                                 object$curve %||% "loglogistic")
   }
 
   # Validate the optional damage cutoff (applied inside the integrator).
@@ -248,16 +245,43 @@ predict_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
     rep_rate <- tls_repair_rate_schoolfield(temp, repair)
   }
 
-  # The forward-Euler integrator accepts rowwise midpoint, sensitivity, and
-  # shape values for designs that vary across the trace temperatures.
-  traj <- tls_injury_traj(low, up, k, pars$CTmax, pars$z, object$tref,
-                          time, temp, q, t_c, rep_rate, irreversible,
-                          curve = object$curve %||% "loglogistic")
+  traj <- tls_heat_injury_trajectory(object, pars, time, temp, target_surv,
+                                     t_c, rep_rate, irreversible)
 
   data.frame(
-    time = time, temp = temp, dose = traj$dose,
+    time_min = time, time = time, temp = temp, dose = traj$dose,
     injury = traj$dose * 100, survival = traj$survival
   )
+}
+
+tls_heat_injury_pars <- function(fit, newdata, shape) {
+  if (identical(shape, "varying")) return(tls_predict_pars(fit, newdata))
+
+  # Keep the rowwise CTmax and z, with each shape parameter frozen at the
+  # fitted centering temperature for this predictor cell.
+  midpoint <- tls_predict_pars(fit, newdata, include_shapes = FALSE)
+  at_center <- newdata[1L, , drop = FALSE]
+  at_center$temp <- fit$prediction_meta$temp_center %||% mean(fit$diag_data$temp)
+  shapes <- tls_predict_pars(fit, at_center)
+  c(midpoint, shapes[c("low", "up", "k")])
+}
+
+tls_heat_target_available <- function(target_surv, pars) {
+  isTRUE(all(target_surv > pars$low & target_surv < pars$up))
+}
+
+tls_heat_injury_trajectory <- function(fit, pars, time, temp, target_surv,
+                                       t_c, rep_rate, irreversible) {
+  curve <- fit$curve %||% "loglogistic"
+  # At the relative midpoint q is zero. An absolute threshold shifts the
+  # lethal time and the survival map so that one dose reaches the target.
+  q <- if (is.null(target_surv)) {
+    0
+  } else {
+    -tls_curve_eta_between(target_surv, pars$low, pars$up, curve)
+  }
+  tls_injury_traj(pars$low, pars$up, pars$k, pars$CTmax, pars$z, fit$tref,
+                  time, temp, q, t_c, rep_rate, irreversible, curve = curve)
 }
 
 tls_resolve_repair_parameters <- function(repair, hourly = FALSE) {
@@ -392,13 +416,17 @@ tls_repair_rate_schoolfield <- function(temp_c, pars) {
 #'
 #' @inheritParams predict_heat_injury
 #' @param nboot Number of bootstrap replicates (default `1000`).
+#' @param probs Optional symmetric quantile probabilities. Supply either
+#'   `probs` or `conf.level`.
 #' @param conf.level Width of the pointwise confidence band (default `0.95`).
 #' @param seed Optional integer seed; when supplied the bootstrap is reproducible
 #'   without disturbing the caller's random stream.
 #'
-#' @return A [tibble][tibble::tibble] with `time`, `temp`, `survival` (the
-#'   point-estimate trajectory from [predict_heat_injury()]), and `conf.low` /
-#'   `conf.high` (the pointwise parametric-bootstrap confidence band).
+#' @return A [tibble][tibble::tibble] with `time_min`, `time` (an alias for
+#'   `time_min`), `temp`, `survival` (the point-estimate trajectory from
+#'   [predict_heat_injury()]), and `conf.low` / `conf.high` (the pointwise
+#'   parametric-bootstrap confidence band). The `bootstrap` attribute records the
+#'   requested, converged, failed, and usable refit counts.
 #'
 #' @seealso [predict_heat_injury()] for the point trajectory, [plot_heat_injury()]
 #'   to draw the band.
@@ -407,7 +435,7 @@ tls_repair_rate_schoolfield <- function(temp_c, pars) {
 #'                   CTmax = 36, z = 4, tref = 60, seed = 1)
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
-#' trace <- data.frame(time = seq(0, 2, by = 0.1),
+#' trace <- data.frame(time = seq(0, 120, by = 6),
 #'                     temp = 34 + 6 * sin(seq(0, 2, by = 0.1)))
 #' heat_injury_envelope(fit, trace, nboot = 50, seed = 1)
 #' @export
@@ -416,18 +444,21 @@ heat_injury_envelope <- function(object, trace, group = NULL, target_surv = NULL
                                  nboot = 1000L, conf.level = 0.95, seed = NULL,
                                  T_c = NULL, trace_unit = NULL,
                                  irreversible_mortality = NULL,
-                                 repair_pars = NULL) {
+                                 repair_pars = NULL,
+                                 shape = c("constant", "varying"), cell = NULL, probs = NULL) {
+  conf.level <- tls_interval_probability(conf.level, probs, missing(conf.level))
+  shape <- match.arg(shape)
   irreversible_missing <- missing(irreversible)
   if (inherits(object, "freq_tls")) object <- object$fit
-  varying_shapes <- tls_bootstrap_varying_shapes(object)
-  if (length(varying_shapes)) {
+  if (!inherits(object, "profile_tls")) {
     cli::cli_abort(c(
-      "Bootstrap heat-injury envelopes are unavailable for temperature-varying shape designs: {.val {varying_shapes}}.",
-      i = "Use the fitted point trajectory from {.fn predict_heat_injury}; bounded temperature-varying bootstrap support is not available."
+      "{.arg object} must be a {.cls freq_tls} workflow or {.cls profile_tls} fit.",
+      i = "Pass a fitted model and its temperature trace to compute a freqTLS envelope."
     ))
   }
+  if (missing(trace)) cli::cli_abort("Supply the temperature {.arg trace} for the fitted model.")
   if (!is.numeric(conf.level) || length(conf.level) != 1L ||
-      conf.level <= 0 || conf.level >= 1) {
+      !is.finite(conf.level) || conf.level <= 0 || conf.level >= 1) {
     cli::cli_abort("{.arg conf.level} must be a single number in (0, 1).")
   }
   # The point trajectory also validates object / trace / group / target_surv and
@@ -440,13 +471,21 @@ heat_injury_envelope <- function(object, trace, group = NULL, target_surv = NULL
   t_c <- options$t_c
   repair <- options$repair
   irreversible <- options$irreversible
+  if (missing(trace_unit)) {
+    cli::cli_inform("Assuming trace time is in minutes. Set {.arg trace_unit} explicitly if your trace uses another unit.")
+  }
   point <- predict_heat_injury(
     object, trace, group = group, target_surv = target_surv, t_c = t_c,
-    repair = repair, irreversible = irreversible, trace_unit = trace_unit
+    repair = repair, irreversible = irreversible, trace_unit = trace_unit,
+    shape = shape, cell = cell
   )
-  trace$time <- point$time
-  time <- point$time
+  time <- point$time_min
   temp <- point$temp
+  cell <- tls_validate_band_cell(cell, object)
+  group_source <- tls_band_group_source(object)
+  group <- tls_band_group(object, cell, group_source, group)
+  nd <- tls_band_newdata(data.frame(temp = temp), cell, object, group_source, group)
+
   # The repair rate depends only on temperature + the user scenario (not the
   # curve parameters), so it is the same for every bootstrap draw.
   rep_rate <- rep(0, length(time))
@@ -454,84 +493,53 @@ heat_injury_envelope <- function(object, trace, group = NULL, target_surv = NULL
     rep_rate <- suppressWarnings(tls_repair_rate_schoolfield(temp, repair))
   }
 
-  # Bootstrap parameter draws (the machinery confint(method = "bootstrap") uses).
-  boot <- tls_bootstrap_replicates(object, nboot = nboot, seed = seed)
-  reps <- boot$replicates[boot$converged, , drop = FALSE]
-  if (nrow(reps) < 2L) {
+  boot <- tls_prediction_bootstrap(object, nboot, seed, function(draw_fit) {
+    pars <- tls_heat_injury_pars(draw_fit, nd, shape)
+    if (any(!is.finite(unlist(pars)))) return(NULL)
+    if (!is.null(target_surv) && !tls_heat_target_available(target_surv, pars)) {
+      return(list(attainable = FALSE))
+    }
+    traj <- tls_heat_injury_trajectory(draw_fit, pars, time, temp, target_surv,
+                                       t_c, rep_rate, irreversible)
+    list(survival = traj$survival)
+  })
+  n_unattainable <- sum(vapply(boot$predictions, function(draw) {
+    identical(draw$attainable, FALSE)
+  }, logical(1)))
+  if (n_unattainable > 0L) {
     cli::cli_abort(c(
-      "Too few converged bootstrap replicates ({nrow(reps)}) to form an envelope.",
-      i = "Increase {.arg nboot}, or check the fit's stability ({.code summary(fit)})."
+      "The absolute {.arg target_surv} {.val {target_surv}} is not attainable in {n_unattainable} of {boot$counts$n_converged} converged bootstrap refits.",
+      i = "Choose a target farther from the fitted asymptotes, or use the relative midpoint threshold."
     ))
   }
-
-  # Resolve each curve parameter to its replicate column (shared or per-group).
-  cn <- colnames(reps)
-  col_for <- function(base) {
-    if (base %in% cn) return(base)
-    if (!is.null(group)) {
-      g_col <- paste0(base, ":", as.character(group))
-      if (g_col %in% cn) return(g_col)
-    }
-    g_cols <- grep(paste0("^", base, ":"), cn, value = TRUE)
-    if (length(g_cols) == 1L) return(g_cols)
-    cli::cli_abort(c(
-      "Cannot resolve the {.code {base}} bootstrap column for the envelope.",
-      i = "For a grouped fit, pass the {.arg group} whose trajectory you want."
-    ))
-  }
-  cc <- vapply(c("low", "up", "k", "CTmax", "z"), col_for, character(1))
-
-  if (!is.null(target_surv)) {
-    lo <- reps[, cc[["low"]]]
-    hi <- reps[, cc[["up"]]]
-    valid_target <- is.finite(lo) & is.finite(hi) &
-      target_surv > lo & target_surv < hi
-    if (!all(valid_target)) {
-      cli::cli_abort(c(
-        "The absolute {.arg target_surv} {.val {target_surv}} is not attainable in {sum(!valid_target)} of {nrow(reps)} converged bootstrap refits.",
-        i = "Choose a target farther from the fitted asymptotes, or use the relative midpoint threshold."
-      ))
-    }
-  }
-
-  # Re-integrate the survival trajectory for each converged draw.
-  mat <- vapply(seq_len(nrow(reps)), function(i) {
-    p <- reps[i, ]
-    lo_i <- p[[cc[["low"]]]]; up_i <- p[[cc[["up"]]]]
-    q_b <- if (is.null(target_surv)) {
-      0
-    } else {
-      -tls_curve_eta_between(target_surv, lo_i, up_i,
-                              object$curve %||% "loglogistic")
-    }
-    tls_injury_traj(lo_i, up_i, p[[cc[["k"]]]], p[[cc[["CTmax"]]]], p[[cc[["z"]]]],
-                    object$tref, time, temp, q_b, t_c, rep_rate, irreversible,
-                    curve = object$curve %||% "loglogistic")$survival
-  }, numeric(length(time)))
-
-  a <- (1 - conf.level) / 2
-  band <- t(apply(mat, 1L, stats::quantile, probs = c(a, 1 - a), na.rm = TRUE))
-
-  tibble::tibble(
-    time = time, temp = temp, survival = point$survival,
-    conf.low = band[, 1L], conf.high = band[, 2L]
+  boot$predictions <- lapply(boot$predictions, function(draw) draw$survival)
+  alpha <- (1 - conf.level) / 2
+  band <- tls_prediction_percentiles(boot, length(time), c(alpha, 1 - alpha))
+  out <- tibble::tibble(
+    time_min = time, time = time, temp = temp, survival = point$survival,
+    conf.low = band$quantiles[, 1L], conf.high = band$quantiles[, 2L]
   )
+  attr(out, "bootstrap") <- band$counts
+  attr(out, "conf.level") <- conf.level
+  out
 }
 
 #' Plot a heat-injury survival trajectory with a bootstrap confidence band
 #'
 #' `plot_heat_injury()` draws the point-estimate survival trajectory from
 #' [predict_heat_injury()] inside the pointwise parametric-bootstrap confidence
-#' band from [heat_injury_envelope()]. The band is prior-free -- a confidence
-#' band, never a posterior or credible band.
+#' band from [heat_injury_envelope()]. A freqTLS prediction alone gives one
+#' survival panel. Use `bayesTLS::plot_heat_injury()` for that package's
+#' survival and cumulative-injury panels.
 #'
+#' @param object A fitted workflow with a temperature trace, or the result of
+#'   [predict_heat_injury()] or [heat_injury_envelope()].
 #' @inheritParams heat_injury_envelope
 #' @param time_div Optional positive divisor applied to returned time on the
 #'   x-axis. For a `fit_4pl()` fit, use `60` to show hours or `1440` to show days.
 #'   Default `1`.
 #' @param xlab,ylab Axis labels. `xlab = NULL` (default) labels the known
-#'   standardized scale in minutes, hours, or days according to `time_div`;
-#'   direct `profile_tls` fits without unit metadata use "input units".
+#'   scale in minutes, hours, or days according to `time_div`.
 #'
 #' @return A `ggplot` object.
 #' @seealso [heat_injury_envelope()] for the band data, [predict_heat_injury()]
@@ -553,7 +561,10 @@ plot_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
                              time_div = 1, xlab = NULL, ylab = "Survival",
                              T_c = NULL, trace_unit = NULL,
                              irreversible_mortality = NULL,
-                             repair_pars = NULL) {
+                             repair_pars = NULL,
+                             shape = c("constant", "varying"), cell = NULL, probs = NULL) {
+  conf.level <- tls_interval_probability(conf.level, probs, missing(conf.level))
+  shape <- match.arg(shape)
   irreversible_missing <- missing(irreversible)
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     cli::cli_abort("{.pkg ggplot2} is required for {.fn plot_heat_injury}.")
@@ -562,10 +573,7 @@ plot_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
     cli::cli_abort("{.arg time_div} must be a single positive number.")
   }
   if (is.null(xlab)) {
-    minute_scale <- inherits(object, "freq_tls") || !is.null(trace_unit)
-    displayed_unit <- if (!minute_scale) {
-      if (time_div == 1) "input units" else sprintf("input units / %s", format(time_div))
-    } else if (time_div == 1) {
+    displayed_unit <- if (time_div == 1) {
       "minutes"
     } else if (time_div == 60) {
       "hours"
@@ -576,33 +584,54 @@ plot_heat_injury <- function(object, trace, group = NULL, target_surv = NULL,
     }
     xlab <- sprintf("Time (%s)", displayed_unit)
   }
-  options <- tls_resolve_heat_injury_options(
-    target_surv, t_c, repair, irreversible, T_c,
-    irreversible_mortality, repair_pars, irreversible_missing
-  )
-  env <- heat_injury_envelope(
-    object, trace, group = group, target_surv = options$target_surv,
-    t_c = options$t_c, repair = options$repair,
-    irreversible = options$irreversible, nboot = nboot,
-    conf.level = conf.level, seed = seed, trace_unit = trace_unit
-  )
-  env$x <- env$time / time_div
+  if (is.data.frame(object) && missing(trace)) {
+    if (!all(c("time_min", "survival") %in% names(object))) {
+      cli::cli_abort("Pass a fitted model with a trace, or output from {.fn predict_heat_injury} or {.fn heat_injury_envelope}.")
+    }
+    env <- object
+  } else if (!inherits(object, c("freq_tls", "profile_tls"))) {
+    cli::cli_abort(c(
+      "Supply a fitted freqTLS model with a trace or a freqTLS heat-injury prediction.",
+      i = "Plot bayesTLS heat-injury predictions with {.fn bayesTLS::plot_heat_injury}."
+    ))
+  } else {
+    options <- tls_resolve_heat_injury_options(
+      target_surv, t_c, repair, irreversible, T_c,
+      irreversible_mortality, repair_pars, irreversible_missing
+    )
+    if (missing(trace_unit)) {
+      cli::cli_inform("Assuming trace time is in minutes. Set {.arg trace_unit} explicitly if your trace uses another unit.")
+    }
+    env <- heat_injury_envelope(
+      object, trace, group = group, target_surv = options$target_surv,
+      t_c = options$t_c, repair = options$repair,
+      irreversible = options$irreversible, nboot = nboot,
+      conf.level = conf.level, seed = seed, trace_unit = trace_unit,
+      shape = shape, cell = cell
+    )
+  }
+  counts <- attr(env, "bootstrap")
+  conf.level <- attr(env, "conf.level") %||% conf.level
+  env$x <- env$time_min / time_div
   pct <- round(100 * conf.level)
-  ggplot2::ggplot(env, ggplot2::aes(x = .data$x)) +
-    ggplot2::geom_ribbon(
+  plot <- ggplot2::ggplot(env, ggplot2::aes(x = .data$x))
+  if (all(c("conf.low", "conf.high") %in% names(env))) {
+    plot <- plot + ggplot2::geom_ribbon(
       ggplot2::aes(ymin = .data$conf.low, ymax = .data$conf.high),
       fill = "#1B7837", alpha = 0.18
-    ) +
+    )
+  }
+  plot +
     ggplot2::geom_line(ggplot2::aes(y = .data$survival), colour = "#1B7837",
                        linewidth = 0.6) +
     ggplot2::ylim(0, 1) +
     ggplot2::labs(
       x = xlab, y = ylab,
-      caption = paste(strwrap(paste0(
+      caption = if (!is.null(counts)) paste(strwrap(paste0(
         "Shaded: ", pct,
         "% pointwise parametric-bootstrap confidence band ",
-        "(prior-free; curve parameters redrawn from the fitted model; B = ",
-        nboot, ")."
+        "(B = ", counts$nboot_requested, " requested refits, ",
+        counts$n_usable, " usable)."
       ), width = 96L), collapse = "\n")
     ) +
     ggplot2::theme_bw(base_size = 11) +

@@ -341,11 +341,12 @@ code > span.er { color: #a61717; background-color: #e3d2d2; }
 
 
 
-<p>The packages teach the same canonical empirical examples but answer
-them with different inference engines. <code>bayesTLS</code> uses
-posterior sampling; <code>freqTLS</code> uses maximum likelihood with
-profile, Wald, or bootstrap confidence intervals. Neither package’s
-uncertainty object is a drop-in replacement for the other.</p>
+<p>This article shows how closely the two packages estimate the same
+quantities from the same data. The code refits the six frequentist
+analyses with the installed <code>freqTLS</code> package and loads the
+<code>bayesTLS</code> posterior summaries from a pinned cache.
+Maximum-likelihood estimates have confidence intervals, while the
+Bayesian posterior summaries have credible intervals.</p>
 <p><strong>Experimental-software warning:</strong> this comparison does
 not validate freqTLS. Users remain responsible for checking the data,
 design, model specification, convergence, identifiability, diagnostics,
@@ -365,8 +366,56 @@ following are identical:</p>
 <li>resolved reference-time unit;</li>
 <li>relative or absolute threshold and reported estimand.</li>
 </ol>
-<p>The comparison uses the pinned <a href="https://daniel1noble.github.io/bayesTLS/"><code>bayesTLS</code>
-supplement</a> rendered 2026-07-14 from commit <a href="https://github.com/daniel1noble/bayesTLS/tree/76510412e06c594c96894a1baba1f0e1a34a5aea"><code>76510412</code></a>.</p>
+<p>Compare <code>CTmax</code> estimates at the same reference exposure.
+In the freqTLS two-stage summary, <code>CTmax</code> is the estimate at
+the duration in <code>t_ref</code>, in minutes. Read
+<code>t_ref = 60</code> as one hour. Code that used
+<code>CTmax_1hr</code> should select <code>CTmax</code> with
+<code>t_ref == 60</code>.</p>
+<p>The grouped <code>by</code> shortcut fits a shape intercept and
+temperature slope in each group. To compare a grouped constant-shape
+model, use explicit group formulas and <code>low = ~ 1</code>,
+<code>up = ~ 1</code>, and <code>k = ~ 1</code> in both packages. For
+example, with minute-scale standardized data and a grouping column
+called <code>group</code>:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>bayesTLS<span class="sc">::</span><span class="fu">fit_4pl</span>(</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>  std, <span class="at">ctmax =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> group, <span class="at">z =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> group,</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>  <span class="at">low =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">up =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">k =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">t_ref =</span> <span class="dv">60</span></span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>)</span></code></pre></div>
+<table>
+<colgroup>
+<col width="50%" />
+<col width="50%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>freqTLS</th>
+<th>bayesTLS</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>CTmax</code> in degrees Celsius</td>
+<td><code>CTmaxdev + T_bar</code></td>
+</tr>
+<tr class="even">
+<td><code>log_z</code> and <code>log_k</code></td>
+<td><code>logz</code> and <code>logk</code></td>
+</tr>
+<tr class="odd">
+<td><code>low</code> and <code>up</code> coefficients on their half-band
+logit scales</td>
+<td><code>lowraw</code> and <code>upraw</code></td>
+</tr>
+</tbody>
+</table>
+<p>Use <code>freqTLS::</code> and <code>bayesTLS::</code> prefixes when
+both packages are loaded. Several exported names coincide, including
+<code>fit_4pl()</code>, <code>tls()</code>, and
+<code>standardize_data()</code>.</p>
+<p>The comparison uses the <a href="https://github.com/daniel1noble/bayesTLS/blob/76510412e06c594c96894a1baba1f0e1a34a5aea/ms/supplement.qmd">pinned
+bayesTLS supplement source</a> rendered 2026-07-14 from commit <a href="https://github.com/daniel1noble/bayesTLS/tree/76510412e06c594c96894a1baba1f0e1a34a5aea"><code>76510412</code></a>.
+The cached summaries were built on 2026-07-16 with bayesTLS 1.0.0.</p>
 </div>
 <div id="reproducibility-record" class="section level2">
 <h2>Reproducibility record</h2>
@@ -374,52 +423,52 @@ supplement</a> rendered 2026-07-14 from commit <a href="https://github.com/danie
 filters, thresholds, reference times, source versions, and sampler
 diagnostics. The full rebuild and publication procedure is in
 <code>docs/design/48-canonical-comparator-cache.md</code>.</p>
-<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">data.frame</span>(</span>
-<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>  <span class="at">item =</span> <span class="fu">c</span>(</span>
-<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>    <span class="st">&quot;bayesTLS&quot;</span>, <span class="st">&quot;freqTLS cache-build source&quot;</span>, <span class="st">&quot;CmdStan&quot;</span>, <span class="st">&quot;R&quot;</span>, <span class="st">&quot;built (UTC)&quot;</span>,</span>
-<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>    <span class="st">&quot;OpenBLAS threads&quot;</span>, <span class="st">&quot;bounded cores&quot;</span></span>
-<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a>  ),</span>
-<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a>  <span class="at">recorded_value =</span> <span class="fu">c</span>(</span>
-<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a>    <span class="fu">paste0</span>(bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>bayesTLS_version, <span class="st">&quot; @ &quot;</span>,</span>
-<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a>           <span class="fu">substr</span>(bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>bayesTLS_git_sha, <span class="dv">1</span>, <span class="dv">12</span>)),</span>
-<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a>    <span class="fu">paste0</span>(<span class="st">&quot;pre-release source @ &quot;</span>,</span>
-<span id="cb1-10"><a href="#cb1-10" tabindex="-1"></a>           <span class="fu">substr</span>(bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>freqTLS_git_sha, <span class="dv">1</span>, <span class="dv">12</span>)),</span>
-<span id="cb1-11"><a href="#cb1-11" tabindex="-1"></a>    bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>cmdstan_version,</span>
-<span id="cb1-12"><a href="#cb1-12" tabindex="-1"></a>    bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>R_version,</span>
-<span id="cb1-13"><a href="#cb1-13" tabindex="-1"></a>    bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>date_built_utc,</span>
-<span id="cb1-14"><a href="#cb1-14" tabindex="-1"></a>    bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>openblas_num_threads,</span>
-<span id="cb1-15"><a href="#cb1-15" tabindex="-1"></a>    bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>bounded_cores</span>
-<span id="cb1-16"><a href="#cb1-16" tabindex="-1"></a>  ),</span>
-<span id="cb1-17"><a href="#cb1-17" tabindex="-1"></a>  <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
-<span id="cb1-18"><a href="#cb1-18" tabindex="-1"></a>)</span>
-<span id="cb1-19"><a href="#cb1-19" tabindex="-1"></a><span class="co">#&gt;                         item                    recorded_value</span></span>
-<span id="cb1-20"><a href="#cb1-20" tabindex="-1"></a><span class="co">#&gt; 1                   bayesTLS              1.0.0 @ 76510412e06c</span></span>
-<span id="cb1-21"><a href="#cb1-21" tabindex="-1"></a><span class="co">#&gt; 2 freqTLS cache-build source pre-release source @ b32c86001a7e</span></span>
-<span id="cb1-22"><a href="#cb1-22" tabindex="-1"></a><span class="co">#&gt; 3                    CmdStan                            2.39.0</span></span>
-<span id="cb1-23"><a href="#cb1-23" tabindex="-1"></a><span class="co">#&gt; 4                          R                             4.5.3</span></span>
-<span id="cb1-24"><a href="#cb1-24" tabindex="-1"></a><span class="co">#&gt; 5                built (UTC)           2026-07-16 15:48:18 UTC</span></span>
-<span id="cb1-25"><a href="#cb1-25" tabindex="-1"></a><span class="co">#&gt; 6           OpenBLAS threads                                 1</span></span>
-<span id="cb1-26"><a href="#cb1-26" tabindex="-1"></a><span class="co">#&gt; 7              bounded cores                                 4</span></span></code></pre></div>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="fu">data.frame</span>(</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  <span class="at">item =</span> <span class="fu">c</span>(</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>    <span class="st">&quot;bayesTLS&quot;</span>, <span class="st">&quot;freqTLS cache-build source&quot;</span>, <span class="st">&quot;CmdStan&quot;</span>, <span class="st">&quot;R&quot;</span>, <span class="st">&quot;built (UTC)&quot;</span>,</span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>    <span class="st">&quot;OpenBLAS threads&quot;</span>, <span class="st">&quot;bounded cores&quot;</span></span>
+<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a>  ),</span>
+<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a>  <span class="at">recorded_value =</span> <span class="fu">c</span>(</span>
+<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a>    <span class="fu">paste0</span>(bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>bayesTLS_version, <span class="st">&quot; @ &quot;</span>,</span>
+<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a>           <span class="fu">substr</span>(bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>bayesTLS_git_sha, <span class="dv">1</span>, <span class="dv">12</span>)),</span>
+<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a>    <span class="fu">paste0</span>(<span class="st">&quot;pre-release source @ &quot;</span>,</span>
+<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a>           <span class="fu">substr</span>(bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>freqTLS_git_sha, <span class="dv">1</span>, <span class="dv">12</span>)),</span>
+<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a>    bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>cmdstan_version,</span>
+<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a>    bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>R_version,</span>
+<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a>    bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>date_built_utc,</span>
+<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a>    bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>openblas_num_threads,</span>
+<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a>    bayes_cache<span class="sc">$</span>meta<span class="sc">$</span>bounded_cores</span>
+<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a>  ),</span>
+<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a>  <span class="at">check.names =</span> <span class="cn">FALSE</span></span>
+<span id="cb2-18"><a href="#cb2-18" tabindex="-1"></a>)</span>
+<span id="cb2-19"><a href="#cb2-19" tabindex="-1"></a><span class="co">#&gt;                         item                    recorded_value</span></span>
+<span id="cb2-20"><a href="#cb2-20" tabindex="-1"></a><span class="co">#&gt; 1                   bayesTLS              1.0.0 @ 76510412e06c</span></span>
+<span id="cb2-21"><a href="#cb2-21" tabindex="-1"></a><span class="co">#&gt; 2 freqTLS cache-build source pre-release source @ b32c86001a7e</span></span>
+<span id="cb2-22"><a href="#cb2-22" tabindex="-1"></a><span class="co">#&gt; 3                    CmdStan                            2.39.0</span></span>
+<span id="cb2-23"><a href="#cb2-23" tabindex="-1"></a><span class="co">#&gt; 4                          R                             4.5.3</span></span>
+<span id="cb2-24"><a href="#cb2-24" tabindex="-1"></a><span class="co">#&gt; 5                built (UTC)           2026-07-16 15:48:18 UTC</span></span>
+<span id="cb2-25"><a href="#cb2-25" tabindex="-1"></a><span class="co">#&gt; 6           OpenBLAS threads                                 1</span></span>
+<span id="cb2-26"><a href="#cb2-26" tabindex="-1"></a><span class="co">#&gt; 7              bounded cores                                 4</span></span></code></pre></div>
 <p>Every Bayesian fit passed the recorded R-hat, effective-sample-size,
 divergence, tree-depth, and BFMI gates.</p>
-<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a>bayes_cache<span class="sc">$</span>diagnostics[<span class="fu">c</span>(</span>
-<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a>  <span class="st">&quot;case_id&quot;</span>, <span class="st">&quot;rhat_max&quot;</span>, <span class="st">&quot;ess_bulk_min&quot;</span>, <span class="st">&quot;ess_tail_min&quot;</span>, <span class="st">&quot;divergences&quot;</span>,</span>
-<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a>  <span class="st">&quot;treedepth_hits&quot;</span>, <span class="st">&quot;bfmi_min&quot;</span>, <span class="st">&quot;all_pass&quot;</span></span>
-<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a>)]</span>
-<span id="cb2-5"><a href="#cb2-5" tabindex="-1"></a><span class="co">#&gt;                case_id rhat_max ess_bulk_min ess_tail_min divergences</span></span>
-<span id="cb2-6"><a href="#cb2-6" tabindex="-1"></a><span class="co">#&gt; 1     zebrafish_oxygen   1.0017         2507         1750           0</span></span>
-<span id="cb2-7"><a href="#cb2-7" tabindex="-1"></a><span class="co">#&gt; 2           aphid_age6   1.0016         3546         4500           0</span></span>
-<span id="cb2-8"><a href="#cb2-8" tabindex="-1"></a><span class="co">#&gt; 3        aphid_all_age   1.0019         2205         3027           0</span></span>
-<span id="cb2-9"><a href="#cb2-9" tabindex="-1"></a><span class="co">#&gt; 4         snowgum_psii   1.0009         3432         4687           0</span></span>
-<span id="cb2-10"><a href="#cb2-10" tabindex="-1"></a><span class="co">#&gt; 5 drosophila_mortality   1.0014         2822         4680           0</span></span>
-<span id="cb2-11"><a href="#cb2-11" tabindex="-1"></a><span class="co">#&gt; 6     drosophila_awake   1.0013         2964         4053           0</span></span>
-<span id="cb2-12"><a href="#cb2-12" tabindex="-1"></a><span class="co">#&gt;   treedepth_hits bfmi_min all_pass</span></span>
-<span id="cb2-13"><a href="#cb2-13" tabindex="-1"></a><span class="co">#&gt; 1              0   0.8577     TRUE</span></span>
-<span id="cb2-14"><a href="#cb2-14" tabindex="-1"></a><span class="co">#&gt; 2              0   0.9824     TRUE</span></span>
-<span id="cb2-15"><a href="#cb2-15" tabindex="-1"></a><span class="co">#&gt; 3              0   0.9556     TRUE</span></span>
-<span id="cb2-16"><a href="#cb2-16" tabindex="-1"></a><span class="co">#&gt; 4              0   0.8033     TRUE</span></span>
-<span id="cb2-17"><a href="#cb2-17" tabindex="-1"></a><span class="co">#&gt; 5              0   0.8929     TRUE</span></span>
-<span id="cb2-18"><a href="#cb2-18" tabindex="-1"></a><span class="co">#&gt; 6              0   0.9163     TRUE</span></span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>bayes_cache<span class="sc">$</span>diagnostics[<span class="fu">c</span>(</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  <span class="st">&quot;case_id&quot;</span>, <span class="st">&quot;rhat_max&quot;</span>, <span class="st">&quot;ess_bulk_min&quot;</span>, <span class="st">&quot;ess_tail_min&quot;</span>, <span class="st">&quot;divergences&quot;</span>,</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  <span class="st">&quot;treedepth_hits&quot;</span>, <span class="st">&quot;bfmi_min&quot;</span>, <span class="st">&quot;all_pass&quot;</span></span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>)]</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a><span class="co">#&gt;                case_id rhat_max ess_bulk_min ess_tail_min divergences</span></span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a><span class="co">#&gt; 1     zebrafish_oxygen   1.0017         2507         1750           0</span></span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a><span class="co">#&gt; 2           aphid_age6   1.0016         3546         4500           0</span></span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a><span class="co">#&gt; 3        aphid_all_age   1.0019         2205         3027           0</span></span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="co">#&gt; 4         snowgum_psii   1.0009         3432         4687           0</span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a><span class="co">#&gt; 5 drosophila_mortality   1.0014         2822         4680           0</span></span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a><span class="co">#&gt; 6     drosophila_awake   1.0013         2964         4053           0</span></span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a><span class="co">#&gt;   treedepth_hits bfmi_min all_pass</span></span>
+<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="co">#&gt; 1              0   0.8577     TRUE</span></span>
+<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a><span class="co">#&gt; 2              0   0.9824     TRUE</span></span>
+<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a><span class="co">#&gt; 3              0   0.9556     TRUE</span></span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a><span class="co">#&gt; 4              0   0.8033     TRUE</span></span>
+<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a><span class="co">#&gt; 5              0   0.8929     TRUE</span></span>
+<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a><span class="co">#&gt; 6              0   0.9163     TRUE</span></span></code></pre></div>
 </div>
 <div id="refit-the-same-frequentist-specifications" class="section level2">
 <h2>Refit the same frequentist specifications</h2>
@@ -433,238 +482,237 @@ excluded because the 4PL uses <code>log10(duration)</code> and cannot
 represent zero duration—not because they are evidence against
 <code>up</code>. Short positive exposures or mild treatments are needed
 to inform that upper asymptote.</p>
-<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="fu">data</span>(zebrafish_o2)</span>
-<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>zf <span class="ot">&lt;-</span> <span class="fu">droplevels</span>(<span class="fu">subset</span>(</span>
-<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  zebrafish_o2,</span>
-<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  ploidy <span class="sc">==</span> <span class="st">&quot;diploid&quot;</span> <span class="sc">&amp;</span> oxygen <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">&quot;normoxia&quot;</span>, <span class="st">&quot;hyperoxia&quot;</span>)</span>
-<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>))</span>
-<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>zf_fit <span class="ot">&lt;-</span> <span class="fu">fit_4pl</span>(</span>
-<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>  <span class="fu">standardize_data</span>(</span>
-<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a>    zf, <span class="at">temp =</span> <span class="st">&quot;temp&quot;</span>, <span class="at">duration =</span> <span class="st">&quot;duration_min&quot;</span>,</span>
-<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a>    <span class="at">n_total =</span> <span class="st">&quot;n_total&quot;</span>, <span class="at">n_surv =</span> <span class="st">&quot;n_surv&quot;</span>, <span class="at">duration_unit =</span> <span class="st">&quot;minutes&quot;</span></span>
-<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a>  ),</span>
-<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a>  <span class="at">ctmax =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> oxygen, <span class="at">z =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> oxygen, <span class="at">low =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> oxygen,</span>
-<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a>  <span class="at">up =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">k =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">family =</span> <span class="st">&quot;beta_binomial&quot;</span>, <span class="at">t_ref =</span> <span class="dv">60</span>,</span>
-<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span></span>
-<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a>)</span>
-<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a></span>
-<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a><span class="fu">data</span>(aphid_tdt)</span>
-<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a>aphid6 <span class="ot">&lt;-</span> <span class="fu">droplevels</span>(<span class="fu">subset</span>(aphid_tdt, branch <span class="sc">==</span> <span class="st">&quot;heat&quot;</span> <span class="sc">&amp;</span> age <span class="sc">==</span> <span class="st">&quot;6&quot;</span>))</span>
-<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a>aphid6_fit <span class="ot">&lt;-</span> <span class="fu">fit_4pl</span>(</span>
-<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a>  <span class="fu">standardize_data</span>(</span>
-<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a>    aphid6, <span class="at">temp =</span> <span class="st">&quot;temp&quot;</span>, <span class="at">duration =</span> <span class="st">&quot;duration_min&quot;</span>,</span>
-<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a>    <span class="at">n_total =</span> <span class="st">&quot;n_total&quot;</span>, <span class="at">n_surv =</span> <span class="st">&quot;n_surv&quot;</span>, <span class="at">duration_unit =</span> <span class="st">&quot;minutes&quot;</span></span>
-<span id="cb3-22"><a href="#cb3-22" tabindex="-1"></a>  ),</span>
-<span id="cb3-23"><a href="#cb3-23" tabindex="-1"></a>  <span class="at">ctmax =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> species, <span class="at">z =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> species, <span class="at">low =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">up =</span> <span class="sc">~</span> <span class="dv">1</span>,</span>
-<span id="cb3-24"><a href="#cb3-24" tabindex="-1"></a>  <span class="at">k =</span> <span class="sc">~</span> temp_c, <span class="at">family =</span> <span class="st">&quot;beta_binomial&quot;</span>, <span class="at">t_ref =</span> <span class="dv">60</span>,</span>
-<span id="cb3-25"><a href="#cb3-25" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span></span>
-<span id="cb3-26"><a href="#cb3-26" tabindex="-1"></a>)</span>
-<span id="cb3-27"><a href="#cb3-27" tabindex="-1"></a></span>
-<span id="cb3-28"><a href="#cb3-28" tabindex="-1"></a>aphid_all <span class="ot">&lt;-</span> <span class="fu">droplevels</span>(<span class="fu">subset</span>(aphid_tdt, branch <span class="sc">==</span> <span class="st">&quot;heat&quot;</span>))</span>
-<span id="cb3-29"><a href="#cb3-29" tabindex="-1"></a>aphid_all_std <span class="ot">&lt;-</span> <span class="fu">standardize_data</span>(</span>
-<span id="cb3-30"><a href="#cb3-30" tabindex="-1"></a>  aphid_all, <span class="at">temp =</span> <span class="st">&quot;temp&quot;</span>, <span class="at">duration =</span> <span class="st">&quot;duration_min&quot;</span>,</span>
-<span id="cb3-31"><a href="#cb3-31" tabindex="-1"></a>  <span class="at">n_total =</span> <span class="st">&quot;n_total&quot;</span>, <span class="at">n_surv =</span> <span class="st">&quot;n_surv&quot;</span>, <span class="at">duration_unit =</span> <span class="st">&quot;minutes&quot;</span></span>
-<span id="cb3-32"><a href="#cb3-32" tabindex="-1"></a>)</span>
-<span id="cb3-33"><a href="#cb3-33" tabindex="-1"></a>aphid_all_fit <span class="ot">&lt;-</span> <span class="fu">fit_4pl</span>(</span>
-<span id="cb3-34"><a href="#cb3-34" tabindex="-1"></a>  aphid_all_std,</span>
-<span id="cb3-35"><a href="#cb3-35" tabindex="-1"></a>  <span class="at">ctmax =</span> <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> species <span class="sc">*</span> age, <span class="at">z =</span> <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> species <span class="sc">*</span> age,</span>
-<span id="cb3-36"><a href="#cb3-36" tabindex="-1"></a>  <span class="at">low =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">up =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">k =</span> <span class="sc">~</span> temp_c, <span class="at">family =</span> <span class="st">&quot;beta_binomial&quot;</span>,</span>
-<span id="cb3-37"><a href="#cb3-37" tabindex="-1"></a>  <span class="at">t_ref =</span> <span class="dv">60</span>, <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span></span>
-<span id="cb3-38"><a href="#cb3-38" tabindex="-1"></a>)</span>
-<span id="cb3-39"><a href="#cb3-39" tabindex="-1"></a></span>
-<span id="cb3-40"><a href="#cb3-40" tabindex="-1"></a><span class="fu">data</span>(snowgum_psii)</span>
-<span id="cb3-41"><a href="#cb3-41" tabindex="-1"></a>snowgum_fit <span class="ot">&lt;-</span> <span class="fu">fit_4pl</span>(</span>
-<span id="cb3-42"><a href="#cb3-42" tabindex="-1"></a>  <span class="fu">standardize_data</span>(</span>
-<span id="cb3-43"><a href="#cb3-43" tabindex="-1"></a>    snowgum_psii, <span class="at">temp =</span> <span class="st">&quot;Temp&quot;</span>, <span class="at">duration =</span> <span class="st">&quot;Time&quot;</span>,</span>
-<span id="cb3-44"><a href="#cb3-44" tabindex="-1"></a>    <span class="at">proportion =</span> <span class="st">&quot;fvfm_prop&quot;</span>, <span class="at">duration_unit =</span> <span class="st">&quot;minutes&quot;</span></span>
-<span id="cb3-45"><a href="#cb3-45" tabindex="-1"></a>  ),</span>
-<span id="cb3-46"><a href="#cb3-46" tabindex="-1"></a>  <span class="at">ctmax =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> recovery <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> plant), <span class="at">z =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> recovery,</span>
-<span id="cb3-47"><a href="#cb3-47" tabindex="-1"></a>  <span class="at">low =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">up =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">k =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">family =</span> <span class="st">&quot;beta&quot;</span>, <span class="at">t_ref =</span> <span class="dv">60</span>,</span>
-<span id="cb3-48"><a href="#cb3-48" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span></span>
-<span id="cb3-49"><a href="#cb3-49" tabindex="-1"></a>)</span>
-<span id="cb3-50"><a href="#cb3-50" tabindex="-1"></a></span>
-<span id="cb3-51"><a href="#cb3-51" tabindex="-1"></a><span class="fu">data</span>(dsuzukii)</span>
-<span id="cb3-52"><a href="#cb3-52" tabindex="-1"></a>mort <span class="ot">&lt;-</span> stats<span class="sc">::</span><span class="fu">aggregate</span>(</span>
-<span id="cb3-53"><a href="#cb3-53" tabindex="-1"></a>  <span class="fu">cbind</span>(</span>
-<span id="cb3-54"><a href="#cb3-54" tabindex="-1"></a>    <span class="at">n_dead =</span> <span class="fu">as.integer</span>(dsuzukii<span class="sc">$</span>dead),</span>
-<span id="cb3-55"><a href="#cb3-55" tabindex="-1"></a>    <span class="at">n_total =</span> <span class="fu">rep.int</span>(<span class="dv">1</span><span class="dt">L</span>, <span class="fu">nrow</span>(dsuzukii))</span>
-<span id="cb3-56"><a href="#cb3-56" tabindex="-1"></a>  ) <span class="sc">~</span> temp <span class="sc">+</span> time <span class="sc">+</span> sex,</span>
-<span id="cb3-57"><a href="#cb3-57" tabindex="-1"></a>  <span class="at">data =</span> dsuzukii,</span>
-<span id="cb3-58"><a href="#cb3-58" tabindex="-1"></a>  <span class="at">FUN =</span> sum</span>
-<span id="cb3-59"><a href="#cb3-59" tabindex="-1"></a>)</span>
-<span id="cb3-60"><a href="#cb3-60" tabindex="-1"></a>mort<span class="sc">$</span>n_surv <span class="ot">&lt;-</span> mort<span class="sc">$</span>n_total <span class="sc">-</span> mort<span class="sc">$</span>n_dead</span>
-<span id="cb3-61"><a href="#cb3-61" tabindex="-1"></a>mort_fit <span class="ot">&lt;-</span> <span class="fu">fit_4pl</span>(</span>
-<span id="cb3-62"><a href="#cb3-62" tabindex="-1"></a>  <span class="fu">standardize_data</span>(</span>
-<span id="cb3-63"><a href="#cb3-63" tabindex="-1"></a>    mort, <span class="at">temp =</span> <span class="st">&quot;temp&quot;</span>, <span class="at">duration =</span> <span class="st">&quot;time&quot;</span>,</span>
-<span id="cb3-64"><a href="#cb3-64" tabindex="-1"></a>    <span class="at">n_total =</span> <span class="st">&quot;n_total&quot;</span>, <span class="at">n_surv =</span> <span class="st">&quot;n_surv&quot;</span>, <span class="at">duration_unit =</span> <span class="st">&quot;minutes&quot;</span></span>
-<span id="cb3-65"><a href="#cb3-65" tabindex="-1"></a>  ),</span>
-<span id="cb3-66"><a href="#cb3-66" tabindex="-1"></a>  <span class="at">ctmax =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> sex, <span class="at">z =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> sex,</span>
-<span id="cb3-67"><a href="#cb3-67" tabindex="-1"></a>  <span class="at">low =</span> <span class="sc">~</span> temp_c, <span class="at">up =</span> <span class="sc">~</span> temp_c, <span class="at">k =</span> <span class="sc">~</span> temp_c,</span>
-<span id="cb3-68"><a href="#cb3-68" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;beta_binomial&quot;</span>, <span class="at">t_ref =</span> <span class="dv">240</span>, <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span></span>
-<span id="cb3-69"><a href="#cb3-69" tabindex="-1"></a>)</span>
-<span id="cb3-70"><a href="#cb3-70" tabindex="-1"></a></span>
-<span id="cb3-71"><a href="#cb3-71" tabindex="-1"></a>coma_cell <span class="ot">&lt;-</span> <span class="fu">interaction</span>(</span>
-<span id="cb3-72"><a href="#cb3-72" tabindex="-1"></a>  dsuzukii<span class="sc">$</span>temp, dsuzukii<span class="sc">$</span>lvl, dsuzukii<span class="sc">$</span>sex, <span class="at">drop =</span> <span class="cn">TRUE</span></span>
-<span id="cb3-73"><a href="#cb3-73" tabindex="-1"></a>)</span>
-<span id="cb3-74"><a href="#cb3-74" tabindex="-1"></a>coma <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">split</span>(dsuzukii, coma_cell), <span class="cf">function</span>(d) {</span>
-<span id="cb3-75"><a href="#cb3-75" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
-<span id="cb3-76"><a href="#cb3-76" tabindex="-1"></a>    <span class="at">temp =</span> d<span class="sc">$</span>temp[<span class="dv">1</span>], <span class="at">lvl =</span> d<span class="sc">$</span>lvl[<span class="dv">1</span>], <span class="at">sex =</span> d<span class="sc">$</span>sex[<span class="dv">1</span>],</span>
-<span id="cb3-77"><a href="#cb3-77" tabindex="-1"></a>    <span class="at">duration =</span> d<span class="sc">$</span>time[<span class="dv">1</span>], <span class="at">n_total =</span> <span class="fu">nrow</span>(d),</span>
-<span id="cb3-78"><a href="#cb3-78" tabindex="-1"></a>    <span class="at">n_awake =</span> <span class="fu">sum</span>(<span class="fu">is.na</span>(d<span class="sc">$</span>t_coma))</span>
-<span id="cb3-79"><a href="#cb3-79" tabindex="-1"></a>  )</span>
-<span id="cb3-80"><a href="#cb3-80" tabindex="-1"></a>}))</span>
-<span id="cb3-81"><a href="#cb3-81" tabindex="-1"></a>coma <span class="ot">&lt;-</span> <span class="fu">droplevels</span>(<span class="fu">subset</span>(coma, duration <span class="sc">&gt;</span> <span class="dv">0</span>))</span>
-<span id="cb3-82"><a href="#cb3-82" tabindex="-1"></a>coma_fit <span class="ot">&lt;-</span> <span class="fu">fit_4pl</span>(</span>
-<span id="cb3-83"><a href="#cb3-83" tabindex="-1"></a>  <span class="fu">standardize_data</span>(</span>
-<span id="cb3-84"><a href="#cb3-84" tabindex="-1"></a>    coma, <span class="at">temp =</span> <span class="st">&quot;temp&quot;</span>, <span class="at">duration =</span> <span class="st">&quot;duration&quot;</span>,</span>
-<span id="cb3-85"><a href="#cb3-85" tabindex="-1"></a>    <span class="at">n_total =</span> <span class="st">&quot;n_total&quot;</span>, <span class="at">n_surv =</span> <span class="st">&quot;n_awake&quot;</span>, <span class="at">duration_unit =</span> <span class="st">&quot;minutes&quot;</span></span>
-<span id="cb3-86"><a href="#cb3-86" tabindex="-1"></a>  ),</span>
-<span id="cb3-87"><a href="#cb3-87" tabindex="-1"></a>  <span class="at">ctmax =</span> <span class="sc">~</span> sex, <span class="at">z =</span> <span class="sc">~</span> sex,</span>
-<span id="cb3-88"><a href="#cb3-88" tabindex="-1"></a>  <span class="at">low =</span> <span class="sc">~</span> temp_c, <span class="at">up =</span> <span class="sc">~</span> temp_c, <span class="at">k =</span> <span class="sc">~</span> temp_c,</span>
-<span id="cb3-89"><a href="#cb3-89" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;beta_binomial&quot;</span>, <span class="at">t_ref =</span> <span class="dv">60</span>, <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span></span>
-<span id="cb3-90"><a href="#cb3-90" tabindex="-1"></a>)</span></code></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a><span class="fu">data</span>(zebrafish_o2)</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>zf <span class="ot">&lt;-</span> <span class="fu">droplevels</span>(<span class="fu">subset</span>(</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>  zebrafish_o2,</span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>  ploidy <span class="sc">==</span> <span class="st">&quot;diploid&quot;</span> <span class="sc">&amp;</span> oxygen <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">&quot;normoxia&quot;</span>, <span class="st">&quot;hyperoxia&quot;</span>)</span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>))</span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>zf_fit <span class="ot">&lt;-</span> <span class="fu">fit_4pl</span>(</span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>  <span class="fu">standardize_data</span>(</span>
+<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>    zf, <span class="at">temp =</span> <span class="st">&quot;temp&quot;</span>, <span class="at">duration =</span> <span class="st">&quot;duration_min&quot;</span>,</span>
+<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a>    <span class="at">n_total =</span> <span class="st">&quot;n_total&quot;</span>, <span class="at">n_surv =</span> <span class="st">&quot;n_surv&quot;</span>, <span class="at">duration_unit =</span> <span class="st">&quot;minutes&quot;</span></span>
+<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a>  ),</span>
+<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a>  <span class="at">ctmax =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> oxygen, <span class="at">z =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> oxygen, <span class="at">low =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> oxygen,</span>
+<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a>  <span class="at">up =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">k =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">family =</span> <span class="st">&quot;beta_binomial&quot;</span>, <span class="at">t_ref =</span> <span class="dv">60</span>,</span>
+<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span></span>
+<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a>)</span>
+<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a></span>
+<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a><span class="fu">data</span>(aphid_tdt)</span>
+<span id="cb4-17"><a href="#cb4-17" tabindex="-1"></a>aphid6 <span class="ot">&lt;-</span> <span class="fu">droplevels</span>(<span class="fu">subset</span>(aphid_tdt, branch <span class="sc">==</span> <span class="st">&quot;heat&quot;</span> <span class="sc">&amp;</span> age <span class="sc">==</span> <span class="st">&quot;6&quot;</span>))</span>
+<span id="cb4-18"><a href="#cb4-18" tabindex="-1"></a>aphid6_fit <span class="ot">&lt;-</span> <span class="fu">fit_4pl</span>(</span>
+<span id="cb4-19"><a href="#cb4-19" tabindex="-1"></a>  <span class="fu">standardize_data</span>(</span>
+<span id="cb4-20"><a href="#cb4-20" tabindex="-1"></a>    aphid6, <span class="at">temp =</span> <span class="st">&quot;temp&quot;</span>, <span class="at">duration =</span> <span class="st">&quot;duration_min&quot;</span>,</span>
+<span id="cb4-21"><a href="#cb4-21" tabindex="-1"></a>    <span class="at">n_total =</span> <span class="st">&quot;n_total&quot;</span>, <span class="at">n_surv =</span> <span class="st">&quot;n_surv&quot;</span>, <span class="at">duration_unit =</span> <span class="st">&quot;minutes&quot;</span></span>
+<span id="cb4-22"><a href="#cb4-22" tabindex="-1"></a>  ),</span>
+<span id="cb4-23"><a href="#cb4-23" tabindex="-1"></a>  <span class="at">ctmax =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> species, <span class="at">z =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> species, <span class="at">low =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">up =</span> <span class="sc">~</span> <span class="dv">1</span>,</span>
+<span id="cb4-24"><a href="#cb4-24" tabindex="-1"></a>  <span class="at">k =</span> <span class="sc">~</span> temp_c, <span class="at">family =</span> <span class="st">&quot;beta_binomial&quot;</span>, <span class="at">t_ref =</span> <span class="dv">60</span>,</span>
+<span id="cb4-25"><a href="#cb4-25" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span></span>
+<span id="cb4-26"><a href="#cb4-26" tabindex="-1"></a>)</span>
+<span id="cb4-27"><a href="#cb4-27" tabindex="-1"></a></span>
+<span id="cb4-28"><a href="#cb4-28" tabindex="-1"></a>aphid_all <span class="ot">&lt;-</span> <span class="fu">droplevels</span>(<span class="fu">subset</span>(aphid_tdt, branch <span class="sc">==</span> <span class="st">&quot;heat&quot;</span>))</span>
+<span id="cb4-29"><a href="#cb4-29" tabindex="-1"></a>aphid_all_std <span class="ot">&lt;-</span> <span class="fu">standardize_data</span>(</span>
+<span id="cb4-30"><a href="#cb4-30" tabindex="-1"></a>  aphid_all, <span class="at">temp =</span> <span class="st">&quot;temp&quot;</span>, <span class="at">duration =</span> <span class="st">&quot;duration_min&quot;</span>,</span>
+<span id="cb4-31"><a href="#cb4-31" tabindex="-1"></a>  <span class="at">n_total =</span> <span class="st">&quot;n_total&quot;</span>, <span class="at">n_surv =</span> <span class="st">&quot;n_surv&quot;</span>, <span class="at">duration_unit =</span> <span class="st">&quot;minutes&quot;</span></span>
+<span id="cb4-32"><a href="#cb4-32" tabindex="-1"></a>)</span>
+<span id="cb4-33"><a href="#cb4-33" tabindex="-1"></a>aphid_all_fit <span class="ot">&lt;-</span> <span class="fu">fit_4pl</span>(</span>
+<span id="cb4-34"><a href="#cb4-34" tabindex="-1"></a>  aphid_all_std,</span>
+<span id="cb4-35"><a href="#cb4-35" tabindex="-1"></a>  <span class="at">ctmax =</span> <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> species <span class="sc">*</span> age, <span class="at">z =</span> <span class="sc">~</span> <span class="dv">1</span> <span class="sc">+</span> species <span class="sc">*</span> age,</span>
+<span id="cb4-36"><a href="#cb4-36" tabindex="-1"></a>  <span class="at">low =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">up =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">k =</span> <span class="sc">~</span> temp_c, <span class="at">family =</span> <span class="st">&quot;beta_binomial&quot;</span>,</span>
+<span id="cb4-37"><a href="#cb4-37" tabindex="-1"></a>  <span class="at">t_ref =</span> <span class="dv">60</span>, <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span></span>
+<span id="cb4-38"><a href="#cb4-38" tabindex="-1"></a>)</span>
+<span id="cb4-39"><a href="#cb4-39" tabindex="-1"></a></span>
+<span id="cb4-40"><a href="#cb4-40" tabindex="-1"></a><span class="fu">data</span>(snowgum_psii)</span>
+<span id="cb4-41"><a href="#cb4-41" tabindex="-1"></a>snowgum_fit <span class="ot">&lt;-</span> <span class="fu">fit_4pl</span>(</span>
+<span id="cb4-42"><a href="#cb4-42" tabindex="-1"></a>  <span class="fu">standardize_data</span>(</span>
+<span id="cb4-43"><a href="#cb4-43" tabindex="-1"></a>    snowgum_psii, <span class="at">temp =</span> <span class="st">&quot;Temp&quot;</span>, <span class="at">duration =</span> <span class="st">&quot;Time&quot;</span>,</span>
+<span id="cb4-44"><a href="#cb4-44" tabindex="-1"></a>    <span class="at">proportion =</span> <span class="st">&quot;fvfm_prop&quot;</span>, <span class="at">duration_unit =</span> <span class="st">&quot;minutes&quot;</span></span>
+<span id="cb4-45"><a href="#cb4-45" tabindex="-1"></a>  ),</span>
+<span id="cb4-46"><a href="#cb4-46" tabindex="-1"></a>  <span class="at">ctmax =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> recovery <span class="sc">+</span> (<span class="dv">1</span> <span class="sc">|</span> plant), <span class="at">z =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> recovery,</span>
+<span id="cb4-47"><a href="#cb4-47" tabindex="-1"></a>  <span class="at">low =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">up =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">k =</span> <span class="sc">~</span> <span class="dv">1</span>, <span class="at">family =</span> <span class="st">&quot;beta&quot;</span>, <span class="at">t_ref =</span> <span class="dv">60</span>,</span>
+<span id="cb4-48"><a href="#cb4-48" tabindex="-1"></a>  <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span></span>
+<span id="cb4-49"><a href="#cb4-49" tabindex="-1"></a>)</span>
+<span id="cb4-50"><a href="#cb4-50" tabindex="-1"></a></span>
+<span id="cb4-51"><a href="#cb4-51" tabindex="-1"></a><span class="fu">data</span>(dsuzukii)</span>
+<span id="cb4-52"><a href="#cb4-52" tabindex="-1"></a>mort <span class="ot">&lt;-</span> stats<span class="sc">::</span><span class="fu">aggregate</span>(</span>
+<span id="cb4-53"><a href="#cb4-53" tabindex="-1"></a>  <span class="fu">cbind</span>(</span>
+<span id="cb4-54"><a href="#cb4-54" tabindex="-1"></a>    <span class="at">n_dead =</span> <span class="fu">as.integer</span>(dsuzukii<span class="sc">$</span>dead),</span>
+<span id="cb4-55"><a href="#cb4-55" tabindex="-1"></a>    <span class="at">n_total =</span> <span class="fu">rep.int</span>(<span class="dv">1</span><span class="dt">L</span>, <span class="fu">nrow</span>(dsuzukii))</span>
+<span id="cb4-56"><a href="#cb4-56" tabindex="-1"></a>  ) <span class="sc">~</span> temp <span class="sc">+</span> time <span class="sc">+</span> sex,</span>
+<span id="cb4-57"><a href="#cb4-57" tabindex="-1"></a>  <span class="at">data =</span> dsuzukii,</span>
+<span id="cb4-58"><a href="#cb4-58" tabindex="-1"></a>  <span class="at">FUN =</span> sum</span>
+<span id="cb4-59"><a href="#cb4-59" tabindex="-1"></a>)</span>
+<span id="cb4-60"><a href="#cb4-60" tabindex="-1"></a>mort<span class="sc">$</span>n_surv <span class="ot">&lt;-</span> mort<span class="sc">$</span>n_total <span class="sc">-</span> mort<span class="sc">$</span>n_dead</span>
+<span id="cb4-61"><a href="#cb4-61" tabindex="-1"></a>mort_fit <span class="ot">&lt;-</span> <span class="fu">fit_4pl</span>(</span>
+<span id="cb4-62"><a href="#cb4-62" tabindex="-1"></a>  <span class="fu">standardize_data</span>(</span>
+<span id="cb4-63"><a href="#cb4-63" tabindex="-1"></a>    mort, <span class="at">temp =</span> <span class="st">&quot;temp&quot;</span>, <span class="at">duration =</span> <span class="st">&quot;time&quot;</span>,</span>
+<span id="cb4-64"><a href="#cb4-64" tabindex="-1"></a>    <span class="at">n_total =</span> <span class="st">&quot;n_total&quot;</span>, <span class="at">n_surv =</span> <span class="st">&quot;n_surv&quot;</span>, <span class="at">duration_unit =</span> <span class="st">&quot;minutes&quot;</span></span>
+<span id="cb4-65"><a href="#cb4-65" tabindex="-1"></a>  ),</span>
+<span id="cb4-66"><a href="#cb4-66" tabindex="-1"></a>  <span class="at">ctmax =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> sex, <span class="at">z =</span> <span class="sc">~</span> <span class="dv">0</span> <span class="sc">+</span> sex,</span>
+<span id="cb4-67"><a href="#cb4-67" tabindex="-1"></a>  <span class="at">low =</span> <span class="sc">~</span> temp_c, <span class="at">up =</span> <span class="sc">~</span> temp_c, <span class="at">k =</span> <span class="sc">~</span> temp_c,</span>
+<span id="cb4-68"><a href="#cb4-68" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;beta_binomial&quot;</span>, <span class="at">t_ref =</span> <span class="dv">240</span>, <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span></span>
+<span id="cb4-69"><a href="#cb4-69" tabindex="-1"></a>)</span>
+<span id="cb4-70"><a href="#cb4-70" tabindex="-1"></a></span>
+<span id="cb4-71"><a href="#cb4-71" tabindex="-1"></a>coma_cell <span class="ot">&lt;-</span> <span class="fu">interaction</span>(</span>
+<span id="cb4-72"><a href="#cb4-72" tabindex="-1"></a>  dsuzukii<span class="sc">$</span>temp, dsuzukii<span class="sc">$</span>lvl, dsuzukii<span class="sc">$</span>sex, <span class="at">drop =</span> <span class="cn">TRUE</span></span>
+<span id="cb4-73"><a href="#cb4-73" tabindex="-1"></a>)</span>
+<span id="cb4-74"><a href="#cb4-74" tabindex="-1"></a>coma <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">split</span>(dsuzukii, coma_cell), <span class="cf">function</span>(d) {</span>
+<span id="cb4-75"><a href="#cb4-75" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb4-76"><a href="#cb4-76" tabindex="-1"></a>    <span class="at">temp =</span> d<span class="sc">$</span>temp[<span class="dv">1</span>], <span class="at">lvl =</span> d<span class="sc">$</span>lvl[<span class="dv">1</span>], <span class="at">sex =</span> d<span class="sc">$</span>sex[<span class="dv">1</span>],</span>
+<span id="cb4-77"><a href="#cb4-77" tabindex="-1"></a>    <span class="at">duration =</span> d<span class="sc">$</span>time[<span class="dv">1</span>], <span class="at">n_total =</span> <span class="fu">nrow</span>(d),</span>
+<span id="cb4-78"><a href="#cb4-78" tabindex="-1"></a>    <span class="at">n_awake =</span> <span class="fu">sum</span>(<span class="fu">is.na</span>(d<span class="sc">$</span>t_coma))</span>
+<span id="cb4-79"><a href="#cb4-79" tabindex="-1"></a>  )</span>
+<span id="cb4-80"><a href="#cb4-80" tabindex="-1"></a>}))</span>
+<span id="cb4-81"><a href="#cb4-81" tabindex="-1"></a>coma <span class="ot">&lt;-</span> <span class="fu">droplevels</span>(<span class="fu">subset</span>(coma, duration <span class="sc">&gt;</span> <span class="dv">0</span>))</span>
+<span id="cb4-82"><a href="#cb4-82" tabindex="-1"></a>coma_fit <span class="ot">&lt;-</span> <span class="fu">fit_4pl</span>(</span>
+<span id="cb4-83"><a href="#cb4-83" tabindex="-1"></a>  <span class="fu">standardize_data</span>(</span>
+<span id="cb4-84"><a href="#cb4-84" tabindex="-1"></a>    coma, <span class="at">temp =</span> <span class="st">&quot;temp&quot;</span>, <span class="at">duration =</span> <span class="st">&quot;duration&quot;</span>,</span>
+<span id="cb4-85"><a href="#cb4-85" tabindex="-1"></a>    <span class="at">n_total =</span> <span class="st">&quot;n_total&quot;</span>, <span class="at">n_surv =</span> <span class="st">&quot;n_awake&quot;</span>, <span class="at">duration_unit =</span> <span class="st">&quot;minutes&quot;</span></span>
+<span id="cb4-86"><a href="#cb4-86" tabindex="-1"></a>  ),</span>
+<span id="cb4-87"><a href="#cb4-87" tabindex="-1"></a>  <span class="at">ctmax =</span> <span class="sc">~</span> sex, <span class="at">z =</span> <span class="sc">~</span> sex,</span>
+<span id="cb4-88"><a href="#cb4-88" tabindex="-1"></a>  <span class="at">low =</span> <span class="sc">~</span> temp_c, <span class="at">up =</span> <span class="sc">~</span> temp_c, <span class="at">k =</span> <span class="sc">~</span> temp_c,</span>
+<span id="cb4-89"><a href="#cb4-89" tabindex="-1"></a>  <span class="at">family =</span> <span class="st">&quot;beta_binomial&quot;</span>, <span class="at">t_ref =</span> <span class="dv">60</span>, <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>, <span class="at">quiet =</span> <span class="cn">TRUE</span></span>
+<span id="cb4-90"><a href="#cb4-90" tabindex="-1"></a>)</span></code></pre></div>
 <p>All displayed ML fits converged with a positive-definite Hessian and
 passed the package’s raw-gradient gate. The direct-coordinate rows use
 Wald intervals. The all-age aphid cells report point predictions. For
-mortality, the comparison also attempts bootstrap intervals for the
-absolute 50% survival temperature at 240 minutes and reports how many
-bootstrap estimates were usable. The organism-specific articles show the
-shape-identification warnings: temperature-varying <code>low</code>,
-<code>up</code>, or <code>k</code> can be weakly identified, so readers
-should inspect <code>check_tls()</code> before interpreting a shape
-effect.</p>
-<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>fit_list <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
-<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>  <span class="at">zebrafish_oxygen =</span> zf_fit,</span>
-<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a>  <span class="at">aphid_age6 =</span> aphid6_fit,</span>
-<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a>  <span class="at">aphid_all_age =</span> aphid_all_fit,</span>
-<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a>  <span class="at">snowgum_psii =</span> snowgum_fit,</span>
-<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a>  <span class="at">drosophila_mortality =</span> mort_fit,</span>
-<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a>  <span class="at">drosophila_awake =</span> coma_fit</span>
-<span id="cb4-8"><a href="#cb4-8" tabindex="-1"></a>)</span>
-<span id="cb4-9"><a href="#cb4-9" tabindex="-1"></a>freq_diagnostics <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">names</span>(fit_list), <span class="cf">function</span>(case_id) {</span>
-<span id="cb4-10"><a href="#cb4-10" tabindex="-1"></a>  ans <span class="ot">&lt;-</span> <span class="fu">diagnose_tdt_fit</span>(fit_list[[case_id]])</span>
-<span id="cb4-11"><a href="#cb4-11" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
-<span id="cb4-12"><a href="#cb4-12" tabindex="-1"></a>    <span class="at">case_id =</span> case_id,</span>
-<span id="cb4-13"><a href="#cb4-13" tabindex="-1"></a>    <span class="at">converged =</span> ans<span class="sc">$</span>converged,</span>
-<span id="cb4-14"><a href="#cb4-14" tabindex="-1"></a>    <span class="at">pd_hessian =</span> ans<span class="sc">$</span>pd_hessian,</span>
-<span id="cb4-15"><a href="#cb4-15" tabindex="-1"></a>    <span class="at">max_abs_gradient =</span> ans<span class="sc">$</span>max_abs_gradient,</span>
-<span id="cb4-16"><a href="#cb4-16" tabindex="-1"></a>    <span class="at">gradient_pass =</span> ans<span class="sc">$</span>gradient_pass,</span>
-<span id="cb4-17"><a href="#cb4-17" tabindex="-1"></a>    <span class="at">interval_method =</span> <span class="cf">if</span> (case_id <span class="sc">==</span> <span class="st">&quot;aphid_all_age&quot;</span>) {</span>
-<span id="cb4-18"><a href="#cb4-18" tabindex="-1"></a>      <span class="st">&quot;ML point prediction&quot;</span></span>
-<span id="cb4-19"><a href="#cb4-19" tabindex="-1"></a>    } <span class="cf">else</span> <span class="cf">if</span> (case_id <span class="sc">==</span> <span class="st">&quot;drosophila_mortality&quot;</span>) {</span>
-<span id="cb4-20"><a href="#cb4-20" tabindex="-1"></a>      <span class="st">&quot;Wald direct coordinates; attempted bootstrap for absolute CTmax&quot;</span></span>
-<span id="cb4-21"><a href="#cb4-21" tabindex="-1"></a>    } <span class="cf">else</span> {</span>
-<span id="cb4-22"><a href="#cb4-22" tabindex="-1"></a>      <span class="st">&quot;Wald 95% confidence interval&quot;</span></span>
-<span id="cb4-23"><a href="#cb4-23" tabindex="-1"></a>    }</span>
-<span id="cb4-24"><a href="#cb4-24" tabindex="-1"></a>  )</span>
-<span id="cb4-25"><a href="#cb4-25" tabindex="-1"></a>}))</span>
-<span id="cb4-26"><a href="#cb4-26" tabindex="-1"></a><span class="fu">rownames</span>(freq_diagnostics) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
-<span id="cb4-27"><a href="#cb4-27" tabindex="-1"></a>freq_diagnostics</span>
-<span id="cb4-28"><a href="#cb4-28" tabindex="-1"></a><span class="co">#&gt;                case_id converged pd_hessian max_abs_gradient gradient_pass</span></span>
-<span id="cb4-29"><a href="#cb4-29" tabindex="-1"></a><span class="co">#&gt; 1     zebrafish_oxygen      TRUE       TRUE     1.948692e-04          TRUE</span></span>
-<span id="cb4-30"><a href="#cb4-30" tabindex="-1"></a><span class="co">#&gt; 2           aphid_age6      TRUE       TRUE     1.549052e-06          TRUE</span></span>
-<span id="cb4-31"><a href="#cb4-31" tabindex="-1"></a><span class="co">#&gt; 3        aphid_all_age      TRUE       TRUE     9.820242e-06          TRUE</span></span>
-<span id="cb4-32"><a href="#cb4-32" tabindex="-1"></a><span class="co">#&gt; 4         snowgum_psii      TRUE       TRUE     2.898515e-04          TRUE</span></span>
-<span id="cb4-33"><a href="#cb4-33" tabindex="-1"></a><span class="co">#&gt; 5 drosophila_mortality      TRUE       TRUE     6.851087e-05          TRUE</span></span>
-<span id="cb4-34"><a href="#cb4-34" tabindex="-1"></a><span class="co">#&gt; 6     drosophila_awake      TRUE       TRUE     1.241329e-05          TRUE</span></span>
-<span id="cb4-35"><a href="#cb4-35" tabindex="-1"></a><span class="co">#&gt;                                                   interval_method</span></span>
-<span id="cb4-36"><a href="#cb4-36" tabindex="-1"></a><span class="co">#&gt; 1                                    Wald 95% confidence interval</span></span>
-<span id="cb4-37"><a href="#cb4-37" tabindex="-1"></a><span class="co">#&gt; 2                                    Wald 95% confidence interval</span></span>
-<span id="cb4-38"><a href="#cb4-38" tabindex="-1"></a><span class="co">#&gt; 3                                             ML point prediction</span></span>
-<span id="cb4-39"><a href="#cb4-39" tabindex="-1"></a><span class="co">#&gt; 4                                    Wald 95% confidence interval</span></span>
-<span id="cb4-40"><a href="#cb4-40" tabindex="-1"></a><span class="co">#&gt; 5 Wald direct coordinates; attempted bootstrap for absolute CTmax</span></span>
-<span id="cb4-41"><a href="#cb4-41" tabindex="-1"></a><span class="co">#&gt; 6                                    Wald 95% confidence interval</span></span></code></pre></div>
+mortality, the comparison reports absolute 50% survival temperatures at
+240 minutes and provides an optional bootstrap workflow. The
+organism-specific articles show the shape-identification warnings:
+temperature-varying <code>low</code>, <code>up</code>, or <code>k</code>
+can be weakly identified, so readers should inspect
+<code>check_tls()</code> before interpreting a shape effect.</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>fit_list <span class="ot">&lt;-</span> <span class="fu">list</span>(</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>  <span class="at">zebrafish_oxygen =</span> zf_fit,</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>  <span class="at">aphid_age6 =</span> aphid6_fit,</span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>  <span class="at">aphid_all_age =</span> aphid_all_fit,</span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>  <span class="at">snowgum_psii =</span> snowgum_fit,</span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a>  <span class="at">drosophila_mortality =</span> mort_fit,</span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a>  <span class="at">drosophila_awake =</span> coma_fit</span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a>)</span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a>freq_diagnostics <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, <span class="fu">lapply</span>(<span class="fu">names</span>(fit_list), <span class="cf">function</span>(case_id) {</span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a>  ans <span class="ot">&lt;-</span> <span class="fu">diagnose_tdt_fit</span>(fit_list[[case_id]])</span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a>    <span class="at">case_id =</span> case_id,</span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a>    <span class="at">converged =</span> ans<span class="sc">$</span>converged,</span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a>    <span class="at">pd_hessian =</span> ans<span class="sc">$</span>pd_hessian,</span>
+<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a>    <span class="at">max_abs_gradient =</span> ans<span class="sc">$</span>max_abs_gradient,</span>
+<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a>    <span class="at">gradient_pass =</span> ans<span class="sc">$</span>gradient_pass,</span>
+<span id="cb5-17"><a href="#cb5-17" tabindex="-1"></a>    <span class="at">interval_method =</span> <span class="cf">if</span> (case_id <span class="sc">==</span> <span class="st">&quot;aphid_all_age&quot;</span>) {</span>
+<span id="cb5-18"><a href="#cb5-18" tabindex="-1"></a>      <span class="st">&quot;ML point prediction&quot;</span></span>
+<span id="cb5-19"><a href="#cb5-19" tabindex="-1"></a>    } <span class="cf">else</span> <span class="cf">if</span> (case_id <span class="sc">==</span> <span class="st">&quot;drosophila_mortality&quot;</span>) {</span>
+<span id="cb5-20"><a href="#cb5-20" tabindex="-1"></a>      <span class="st">&quot;Wald direct coordinates; point estimate for absolute CTmax&quot;</span></span>
+<span id="cb5-21"><a href="#cb5-21" tabindex="-1"></a>    } <span class="cf">else</span> {</span>
+<span id="cb5-22"><a href="#cb5-22" tabindex="-1"></a>      <span class="st">&quot;Wald 95% confidence interval&quot;</span></span>
+<span id="cb5-23"><a href="#cb5-23" tabindex="-1"></a>    }</span>
+<span id="cb5-24"><a href="#cb5-24" tabindex="-1"></a>  )</span>
+<span id="cb5-25"><a href="#cb5-25" tabindex="-1"></a>}))</span>
+<span id="cb5-26"><a href="#cb5-26" tabindex="-1"></a><span class="fu">rownames</span>(freq_diagnostics) <span class="ot">&lt;-</span> <span class="cn">NULL</span></span>
+<span id="cb5-27"><a href="#cb5-27" tabindex="-1"></a>freq_diagnostics</span>
+<span id="cb5-28"><a href="#cb5-28" tabindex="-1"></a><span class="co">#&gt;                case_id converged pd_hessian max_abs_gradient gradient_pass</span></span>
+<span id="cb5-29"><a href="#cb5-29" tabindex="-1"></a><span class="co">#&gt; 1     zebrafish_oxygen      TRUE       TRUE     1.948692e-04          TRUE</span></span>
+<span id="cb5-30"><a href="#cb5-30" tabindex="-1"></a><span class="co">#&gt; 2           aphid_age6      TRUE       TRUE     1.549052e-06          TRUE</span></span>
+<span id="cb5-31"><a href="#cb5-31" tabindex="-1"></a><span class="co">#&gt; 3        aphid_all_age      TRUE       TRUE     9.820242e-06          TRUE</span></span>
+<span id="cb5-32"><a href="#cb5-32" tabindex="-1"></a><span class="co">#&gt; 4         snowgum_psii      TRUE       TRUE     2.898515e-04          TRUE</span></span>
+<span id="cb5-33"><a href="#cb5-33" tabindex="-1"></a><span class="co">#&gt; 5 drosophila_mortality      TRUE       TRUE     6.851087e-05          TRUE</span></span>
+<span id="cb5-34"><a href="#cb5-34" tabindex="-1"></a><span class="co">#&gt; 6     drosophila_awake      TRUE       TRUE     1.241329e-05          TRUE</span></span>
+<span id="cb5-35"><a href="#cb5-35" tabindex="-1"></a><span class="co">#&gt;                                              interval_method</span></span>
+<span id="cb5-36"><a href="#cb5-36" tabindex="-1"></a><span class="co">#&gt; 1                               Wald 95% confidence interval</span></span>
+<span id="cb5-37"><a href="#cb5-37" tabindex="-1"></a><span class="co">#&gt; 2                               Wald 95% confidence interval</span></span>
+<span id="cb5-38"><a href="#cb5-38" tabindex="-1"></a><span class="co">#&gt; 3                                        ML point prediction</span></span>
+<span id="cb5-39"><a href="#cb5-39" tabindex="-1"></a><span class="co">#&gt; 4                               Wald 95% confidence interval</span></span>
+<span id="cb5-40"><a href="#cb5-40" tabindex="-1"></a><span class="co">#&gt; 5 Wald direct coordinates; point estimate for absolute CTmax</span></span>
+<span id="cb5-41"><a href="#cb5-41" tabindex="-1"></a><span class="co">#&gt; 6                               Wald 95% confidence interval</span></span></code></pre></div>
 </div>
 <div id="actual-paired-differences" class="section level2">
 <h2>Actual paired differences</h2>
-<p>The primary table puts the maximum-likelihood estimate and its Wald
-confidence interval beside the Bayesian posterior median and credible
-interval. Interval widths are descriptive, method-specific quantities: a
-confidence-interval width and credible-interval width are not
-interchangeable measures of uncertainty.</p>
-<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>as_freq_rows <span class="ot">&lt;-</span> <span class="cf">function</span>(fit, case_id, by, endpoint, t_ref) {</span>
-<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>  out <span class="ot">&lt;-</span> <span class="fu">tls</span>(fit, <span class="at">by =</span> by, <span class="at">lethal =</span> <span class="cn">FALSE</span>, <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>)<span class="sc">$</span>summary</span>
-<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
-<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>    <span class="at">case_id =</span> case_id,</span>
-<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a>    <span class="at">endpoint =</span> endpoint,</span>
-<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a>    <span class="at">threshold =</span> <span class="st">&quot;relative&quot;</span>,</span>
-<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a>    <span class="at">t_ref =</span> t_ref,</span>
-<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a>    <span class="at">group =</span> <span class="fu">as.character</span>(out[[by]]),</span>
-<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a>    <span class="at">parameter =</span> out<span class="sc">$</span>quantity,</span>
-<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a>    <span class="at">freq_estimate =</span> out<span class="sc">$</span>median,</span>
-<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a>    <span class="at">freq_lower =</span> out<span class="sc">$</span>lower,</span>
-<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a>    <span class="at">freq_upper =</span> out<span class="sc">$</span>upper,</span>
-<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a>    <span class="at">freq_interval =</span> <span class="st">&quot;Wald 95% confidence interval&quot;</span></span>
-<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a>  )</span>
-<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a>}</span>
-<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a></span>
-<span id="cb5-17"><a href="#cb5-17" tabindex="-1"></a>freq_rows <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
-<span id="cb5-18"><a href="#cb5-18" tabindex="-1"></a>  <span class="fu">as_freq_rows</span>(</span>
-<span id="cb5-19"><a href="#cb5-19" tabindex="-1"></a>    zf_fit, <span class="st">&quot;zebrafish_oxygen&quot;</span>, <span class="st">&quot;oxygen&quot;</span>, <span class="st">&quot;survival counts&quot;</span>, <span class="dv">60</span></span>
-<span id="cb5-20"><a href="#cb5-20" tabindex="-1"></a>  ),</span>
-<span id="cb5-21"><a href="#cb5-21" tabindex="-1"></a>  <span class="fu">as_freq_rows</span>(</span>
-<span id="cb5-22"><a href="#cb5-22" tabindex="-1"></a>    aphid6_fit, <span class="st">&quot;aphid_age6&quot;</span>, <span class="st">&quot;species&quot;</span>, <span class="st">&quot;survival counts&quot;</span>, <span class="dv">60</span></span>
-<span id="cb5-23"><a href="#cb5-23" tabindex="-1"></a>  ),</span>
-<span id="cb5-24"><a href="#cb5-24" tabindex="-1"></a>  <span class="fu">as_freq_rows</span>(</span>
-<span id="cb5-25"><a href="#cb5-25" tabindex="-1"></a>    snowgum_fit, <span class="st">&quot;snowgum_psii&quot;</span>, <span class="st">&quot;recovery&quot;</span>,</span>
-<span id="cb5-26"><a href="#cb5-26" tabindex="-1"></a>    <span class="st">&quot;retained PSII function proportion&quot;</span>, <span class="dv">60</span></span>
-<span id="cb5-27"><a href="#cb5-27" tabindex="-1"></a>  ),</span>
-<span id="cb5-28"><a href="#cb5-28" tabindex="-1"></a>  <span class="fu">as_freq_rows</span>(</span>
-<span id="cb5-29"><a href="#cb5-29" tabindex="-1"></a>    coma_fit, <span class="st">&quot;drosophila_awake&quot;</span>, <span class="st">&quot;sex&quot;</span>,</span>
-<span id="cb5-30"><a href="#cb5-30" tabindex="-1"></a>    <span class="st">&quot;awake counts (no recorded t_coma)&quot;</span>, <span class="dv">60</span></span>
-<span id="cb5-31"><a href="#cb5-31" tabindex="-1"></a>  )</span>
-<span id="cb5-32"><a href="#cb5-32" tabindex="-1"></a>)</span>
-<span id="cb5-33"><a href="#cb5-33" tabindex="-1"></a></span>
-<span id="cb5-34"><a href="#cb5-34" tabindex="-1"></a>bayes_rows <span class="ot">&lt;-</span> bayes_cache<span class="sc">$</span>summaries</span>
-<span id="cb5-35"><a href="#cb5-35" tabindex="-1"></a><span class="co"># Use the current reader-facing wording before joining the pinned cache to the</span></span>
-<span id="cb5-36"><a href="#cb5-36" tabindex="-1"></a><span class="co"># freshly refitted rows. The cache&#39;s older &quot;missing t_coma&quot; label denotes the</span></span>
-<span id="cb5-37"><a href="#cb5-37" tabindex="-1"></a><span class="co"># same awake/coma endpoint.</span></span>
-<span id="cb5-38"><a href="#cb5-38" tabindex="-1"></a>bayes_rows<span class="sc">$</span>endpoint[bayes_rows<span class="sc">$</span>case_id <span class="sc">==</span> <span class="st">&quot;drosophila_awake&quot;</span>] <span class="ot">&lt;-</span></span>
-<span id="cb5-39"><a href="#cb5-39" tabindex="-1"></a>  <span class="st">&quot;awake counts (no recorded t_coma)&quot;</span></span>
-<span id="cb5-40"><a href="#cb5-40" tabindex="-1"></a>bayes_rows<span class="sc">$</span>group <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(</span>
-<span id="cb5-41"><a href="#cb5-41" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">is.na</span>(bayes_rows<span class="sc">$</span>oxygen), <span class="fu">as.character</span>(bayes_rows<span class="sc">$</span>oxygen),</span>
-<span id="cb5-42"><a href="#cb5-42" tabindex="-1"></a>  <span class="fu">ifelse</span>(</span>
-<span id="cb5-43"><a href="#cb5-43" tabindex="-1"></a>    <span class="sc">!</span><span class="fu">is.na</span>(bayes_rows<span class="sc">$</span>recovery), <span class="fu">as.character</span>(bayes_rows<span class="sc">$</span>recovery),</span>
-<span id="cb5-44"><a href="#cb5-44" tabindex="-1"></a>    <span class="fu">ifelse</span>(</span>
-<span id="cb5-45"><a href="#cb5-45" tabindex="-1"></a>      <span class="sc">!</span><span class="fu">is.na</span>(bayes_rows<span class="sc">$</span>sex), <span class="fu">as.character</span>(bayes_rows<span class="sc">$</span>sex),</span>
-<span id="cb5-46"><a href="#cb5-46" tabindex="-1"></a>      <span class="fu">as.character</span>(bayes_rows<span class="sc">$</span>species)</span>
-<span id="cb5-47"><a href="#cb5-47" tabindex="-1"></a>    )</span>
-<span id="cb5-48"><a href="#cb5-48" tabindex="-1"></a>  )</span>
-<span id="cb5-49"><a href="#cb5-49" tabindex="-1"></a>)</span>
-<span id="cb5-50"><a href="#cb5-50" tabindex="-1"></a></span>
-<span id="cb5-51"><a href="#cb5-51" tabindex="-1"></a>paired <span class="ot">&lt;-</span> <span class="fu">merge</span>(</span>
-<span id="cb5-52"><a href="#cb5-52" tabindex="-1"></a>  freq_rows,</span>
-<span id="cb5-53"><a href="#cb5-53" tabindex="-1"></a>  bayes_rows[<span class="fu">c</span>(</span>
-<span id="cb5-54"><a href="#cb5-54" tabindex="-1"></a>    <span class="st">&quot;case_id&quot;</span>, <span class="st">&quot;endpoint&quot;</span>, <span class="st">&quot;threshold&quot;</span>, <span class="st">&quot;t_ref&quot;</span>, <span class="st">&quot;group&quot;</span>, <span class="st">&quot;parameter&quot;</span>,</span>
-<span id="cb5-55"><a href="#cb5-55" tabindex="-1"></a>    <span class="st">&quot;median&quot;</span>, <span class="st">&quot;lower&quot;</span>, <span class="st">&quot;upper&quot;</span>, <span class="st">&quot;interval_method&quot;</span></span>
-<span id="cb5-56"><a href="#cb5-56" tabindex="-1"></a>  )],</span>
-<span id="cb5-57"><a href="#cb5-57" tabindex="-1"></a>  <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;case_id&quot;</span>, <span class="st">&quot;endpoint&quot;</span>, <span class="st">&quot;threshold&quot;</span>, <span class="st">&quot;t_ref&quot;</span>, <span class="st">&quot;group&quot;</span>, <span class="st">&quot;parameter&quot;</span>),</span>
-<span id="cb5-58"><a href="#cb5-58" tabindex="-1"></a>  <span class="at">all =</span> <span class="cn">FALSE</span>,</span>
-<span id="cb5-59"><a href="#cb5-59" tabindex="-1"></a>  <span class="at">sort =</span> <span class="cn">FALSE</span></span>
-<span id="cb5-60"><a href="#cb5-60" tabindex="-1"></a>)</span>
-<span id="cb5-61"><a href="#cb5-61" tabindex="-1"></a><span class="fu">names</span>(paired)[<span class="fu">names</span>(paired) <span class="sc">==</span> <span class="st">&quot;median&quot;</span>] <span class="ot">&lt;-</span> <span class="st">&quot;bayes_median&quot;</span></span>
-<span id="cb5-62"><a href="#cb5-62" tabindex="-1"></a><span class="fu">names</span>(paired)[<span class="fu">names</span>(paired) <span class="sc">==</span> <span class="st">&quot;lower&quot;</span>] <span class="ot">&lt;-</span> <span class="st">&quot;bayes_lower&quot;</span></span>
-<span id="cb5-63"><a href="#cb5-63" tabindex="-1"></a><span class="fu">names</span>(paired)[<span class="fu">names</span>(paired) <span class="sc">==</span> <span class="st">&quot;upper&quot;</span>] <span class="ot">&lt;-</span> <span class="st">&quot;bayes_upper&quot;</span></span>
-<span id="cb5-64"><a href="#cb5-64" tabindex="-1"></a><span class="fu">names</span>(paired)[<span class="fu">names</span>(paired) <span class="sc">==</span> <span class="st">&quot;interval_method&quot;</span>] <span class="ot">&lt;-</span> <span class="st">&quot;bayes_interval&quot;</span></span>
-<span id="cb5-65"><a href="#cb5-65" tabindex="-1"></a>paired<span class="sc">$</span>difference_freq_minus_bayes <span class="ot">&lt;-</span> paired<span class="sc">$</span>freq_estimate <span class="sc">-</span> paired<span class="sc">$</span>bayes_median</span>
-<span id="cb5-66"><a href="#cb5-66" tabindex="-1"></a>paired<span class="sc">$</span>freq_width <span class="ot">&lt;-</span> paired<span class="sc">$</span>freq_upper <span class="sc">-</span> paired<span class="sc">$</span>freq_lower</span>
-<span id="cb5-67"><a href="#cb5-67" tabindex="-1"></a>paired<span class="sc">$</span>bayes_width <span class="ot">&lt;-</span> paired<span class="sc">$</span>bayes_upper <span class="sc">-</span> paired<span class="sc">$</span>bayes_lower</span>
-<span id="cb5-68"><a href="#cb5-68" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nrow</span>(paired) <span class="sc">==</span> <span class="dv">18</span><span class="dt">L</span>)</span>
-<span id="cb5-69"><a href="#cb5-69" tabindex="-1"></a></span>
-<span id="cb5-70"><a href="#cb5-70" tabindex="-1"></a>paired_display <span class="ot">&lt;-</span> paired[<span class="fu">c</span>(</span>
-<span id="cb5-71"><a href="#cb5-71" tabindex="-1"></a>  <span class="st">&quot;case_id&quot;</span>, <span class="st">&quot;endpoint&quot;</span>, <span class="st">&quot;threshold&quot;</span>, <span class="st">&quot;t_ref&quot;</span>, <span class="st">&quot;group&quot;</span>, <span class="st">&quot;parameter&quot;</span>,</span>
-<span id="cb5-72"><a href="#cb5-72" tabindex="-1"></a>  <span class="st">&quot;freq_estimate&quot;</span>, <span class="st">&quot;freq_lower&quot;</span>, <span class="st">&quot;freq_upper&quot;</span>, <span class="st">&quot;bayes_median&quot;</span>,</span>
-<span id="cb5-73"><a href="#cb5-73" tabindex="-1"></a>  <span class="st">&quot;bayes_lower&quot;</span>, <span class="st">&quot;bayes_upper&quot;</span>, <span class="st">&quot;freq_width&quot;</span>, <span class="st">&quot;bayes_width&quot;</span>,</span>
-<span id="cb5-74"><a href="#cb5-74" tabindex="-1"></a>  <span class="st">&quot;difference_freq_minus_bayes&quot;</span></span>
-<span id="cb5-75"><a href="#cb5-75" tabindex="-1"></a>)]</span>
-<span id="cb5-76"><a href="#cb5-76" tabindex="-1"></a><span class="fu">names</span>(paired_display) <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
-<span id="cb5-77"><a href="#cb5-77" tabindex="-1"></a>  <span class="st">&quot;Case&quot;</span>, <span class="st">&quot;Endpoint&quot;</span>, <span class="st">&quot;Threshold&quot;</span>, <span class="st">&quot;tref&quot;</span>, <span class="st">&quot;Group&quot;</span>, <span class="st">&quot;Quantity&quot;</span>,</span>
-<span id="cb5-78"><a href="#cb5-78" tabindex="-1"></a>  <span class="st">&quot;ML estimate&quot;</span>, <span class="st">&quot;ML CI lower&quot;</span>, <span class="st">&quot;ML CI upper&quot;</span>, <span class="st">&quot;Bayes median&quot;</span>,</span>
-<span id="cb5-79"><a href="#cb5-79" tabindex="-1"></a>  <span class="st">&quot;Bayes CrI lower&quot;</span>, <span class="st">&quot;Bayes CrI upper&quot;</span>, <span class="st">&quot;ML CI width&quot;</span>, <span class="st">&quot;Bayes CrI width&quot;</span>,</span>
-<span id="cb5-80"><a href="#cb5-80" tabindex="-1"></a>  <span class="st">&quot;ML minus Bayes&quot;</span></span>
-<span id="cb5-81"><a href="#cb5-81" tabindex="-1"></a>)</span>
-<span id="cb5-82"><a href="#cb5-82" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(paired_display, <span class="at">digits =</span> <span class="dv">3</span>,</span>
-<span id="cb5-83"><a href="#cb5-83" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Matched quantities: ML Wald confidence intervals and Bayesian credible intervals remain labelled separately.&quot;</span>)</span></code></pre></div>
+<p>The primary table puts each maximum-likelihood estimate and Wald
+confidence interval beside the corresponding Bayesian posterior median
+and credible interval. Read the point differences and interval widths in
+the units of each quantity. Each interval answers its own inferential
+question.</p>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>as_freq_rows <span class="ot">&lt;-</span> <span class="cf">function</span>(fit, case_id, by, endpoint, t_ref) {</span>
+<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>  out <span class="ot">&lt;-</span> <span class="fu">tls</span>(fit, <span class="at">by =</span> by, <span class="at">lethal =</span> <span class="cn">FALSE</span>, <span class="at">method =</span> <span class="st">&quot;wald&quot;</span>)<span class="sc">$</span>summary</span>
+<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>    <span class="at">case_id =</span> case_id,</span>
+<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>    <span class="at">endpoint =</span> endpoint,</span>
+<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>    <span class="at">threshold =</span> <span class="st">&quot;relative&quot;</span>,</span>
+<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a>    <span class="at">t_ref =</span> t_ref,</span>
+<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a>    <span class="at">group =</span> <span class="fu">as.character</span>(out[[by]]),</span>
+<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a>    <span class="at">parameter =</span> out<span class="sc">$</span>quantity,</span>
+<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a>    <span class="at">freq_estimate =</span> out<span class="sc">$</span>median,</span>
+<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a>    <span class="at">freq_lower =</span> out<span class="sc">$</span>lower,</span>
+<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a>    <span class="at">freq_upper =</span> out<span class="sc">$</span>upper,</span>
+<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a>    <span class="at">freq_interval =</span> <span class="st">&quot;Wald 95% confidence interval&quot;</span></span>
+<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a>  )</span>
+<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a>}</span>
+<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a></span>
+<span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a>freq_rows <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
+<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a>  <span class="fu">as_freq_rows</span>(</span>
+<span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a>    zf_fit, <span class="st">&quot;zebrafish_oxygen&quot;</span>, <span class="st">&quot;oxygen&quot;</span>, <span class="st">&quot;survival counts&quot;</span>, <span class="dv">60</span></span>
+<span id="cb6-20"><a href="#cb6-20" tabindex="-1"></a>  ),</span>
+<span id="cb6-21"><a href="#cb6-21" tabindex="-1"></a>  <span class="fu">as_freq_rows</span>(</span>
+<span id="cb6-22"><a href="#cb6-22" tabindex="-1"></a>    aphid6_fit, <span class="st">&quot;aphid_age6&quot;</span>, <span class="st">&quot;species&quot;</span>, <span class="st">&quot;survival counts&quot;</span>, <span class="dv">60</span></span>
+<span id="cb6-23"><a href="#cb6-23" tabindex="-1"></a>  ),</span>
+<span id="cb6-24"><a href="#cb6-24" tabindex="-1"></a>  <span class="fu">as_freq_rows</span>(</span>
+<span id="cb6-25"><a href="#cb6-25" tabindex="-1"></a>    snowgum_fit, <span class="st">&quot;snowgum_psii&quot;</span>, <span class="st">&quot;recovery&quot;</span>,</span>
+<span id="cb6-26"><a href="#cb6-26" tabindex="-1"></a>    <span class="st">&quot;retained PSII function proportion&quot;</span>, <span class="dv">60</span></span>
+<span id="cb6-27"><a href="#cb6-27" tabindex="-1"></a>  ),</span>
+<span id="cb6-28"><a href="#cb6-28" tabindex="-1"></a>  <span class="fu">as_freq_rows</span>(</span>
+<span id="cb6-29"><a href="#cb6-29" tabindex="-1"></a>    coma_fit, <span class="st">&quot;drosophila_awake&quot;</span>, <span class="st">&quot;sex&quot;</span>,</span>
+<span id="cb6-30"><a href="#cb6-30" tabindex="-1"></a>    <span class="st">&quot;awake counts (no recorded t_coma)&quot;</span>, <span class="dv">60</span></span>
+<span id="cb6-31"><a href="#cb6-31" tabindex="-1"></a>  )</span>
+<span id="cb6-32"><a href="#cb6-32" tabindex="-1"></a>)</span>
+<span id="cb6-33"><a href="#cb6-33" tabindex="-1"></a></span>
+<span id="cb6-34"><a href="#cb6-34" tabindex="-1"></a>bayes_rows <span class="ot">&lt;-</span> bayes_cache<span class="sc">$</span>summaries</span>
+<span id="cb6-35"><a href="#cb6-35" tabindex="-1"></a><span class="co"># Use the current reader-facing wording before joining the pinned cache to the</span></span>
+<span id="cb6-36"><a href="#cb6-36" tabindex="-1"></a><span class="co"># freshly refitted rows. The cache&#39;s older &quot;missing t_coma&quot; label denotes the</span></span>
+<span id="cb6-37"><a href="#cb6-37" tabindex="-1"></a><span class="co"># same awake/coma endpoint.</span></span>
+<span id="cb6-38"><a href="#cb6-38" tabindex="-1"></a>bayes_rows<span class="sc">$</span>endpoint[bayes_rows<span class="sc">$</span>case_id <span class="sc">==</span> <span class="st">&quot;drosophila_awake&quot;</span>] <span class="ot">&lt;-</span></span>
+<span id="cb6-39"><a href="#cb6-39" tabindex="-1"></a>  <span class="st">&quot;awake counts (no recorded t_coma)&quot;</span></span>
+<span id="cb6-40"><a href="#cb6-40" tabindex="-1"></a>bayes_rows<span class="sc">$</span>group <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(</span>
+<span id="cb6-41"><a href="#cb6-41" tabindex="-1"></a>  <span class="sc">!</span><span class="fu">is.na</span>(bayes_rows<span class="sc">$</span>oxygen), <span class="fu">as.character</span>(bayes_rows<span class="sc">$</span>oxygen),</span>
+<span id="cb6-42"><a href="#cb6-42" tabindex="-1"></a>  <span class="fu">ifelse</span>(</span>
+<span id="cb6-43"><a href="#cb6-43" tabindex="-1"></a>    <span class="sc">!</span><span class="fu">is.na</span>(bayes_rows<span class="sc">$</span>recovery), <span class="fu">as.character</span>(bayes_rows<span class="sc">$</span>recovery),</span>
+<span id="cb6-44"><a href="#cb6-44" tabindex="-1"></a>    <span class="fu">ifelse</span>(</span>
+<span id="cb6-45"><a href="#cb6-45" tabindex="-1"></a>      <span class="sc">!</span><span class="fu">is.na</span>(bayes_rows<span class="sc">$</span>sex), <span class="fu">as.character</span>(bayes_rows<span class="sc">$</span>sex),</span>
+<span id="cb6-46"><a href="#cb6-46" tabindex="-1"></a>      <span class="fu">as.character</span>(bayes_rows<span class="sc">$</span>species)</span>
+<span id="cb6-47"><a href="#cb6-47" tabindex="-1"></a>    )</span>
+<span id="cb6-48"><a href="#cb6-48" tabindex="-1"></a>  )</span>
+<span id="cb6-49"><a href="#cb6-49" tabindex="-1"></a>)</span>
+<span id="cb6-50"><a href="#cb6-50" tabindex="-1"></a></span>
+<span id="cb6-51"><a href="#cb6-51" tabindex="-1"></a>paired <span class="ot">&lt;-</span> <span class="fu">merge</span>(</span>
+<span id="cb6-52"><a href="#cb6-52" tabindex="-1"></a>  freq_rows,</span>
+<span id="cb6-53"><a href="#cb6-53" tabindex="-1"></a>  bayes_rows[<span class="fu">c</span>(</span>
+<span id="cb6-54"><a href="#cb6-54" tabindex="-1"></a>    <span class="st">&quot;case_id&quot;</span>, <span class="st">&quot;endpoint&quot;</span>, <span class="st">&quot;threshold&quot;</span>, <span class="st">&quot;t_ref&quot;</span>, <span class="st">&quot;group&quot;</span>, <span class="st">&quot;parameter&quot;</span>,</span>
+<span id="cb6-55"><a href="#cb6-55" tabindex="-1"></a>    <span class="st">&quot;median&quot;</span>, <span class="st">&quot;lower&quot;</span>, <span class="st">&quot;upper&quot;</span>, <span class="st">&quot;interval_method&quot;</span></span>
+<span id="cb6-56"><a href="#cb6-56" tabindex="-1"></a>  )],</span>
+<span id="cb6-57"><a href="#cb6-57" tabindex="-1"></a>  <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;case_id&quot;</span>, <span class="st">&quot;endpoint&quot;</span>, <span class="st">&quot;threshold&quot;</span>, <span class="st">&quot;t_ref&quot;</span>, <span class="st">&quot;group&quot;</span>, <span class="st">&quot;parameter&quot;</span>),</span>
+<span id="cb6-58"><a href="#cb6-58" tabindex="-1"></a>  <span class="at">all =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb6-59"><a href="#cb6-59" tabindex="-1"></a>  <span class="at">sort =</span> <span class="cn">FALSE</span></span>
+<span id="cb6-60"><a href="#cb6-60" tabindex="-1"></a>)</span>
+<span id="cb6-61"><a href="#cb6-61" tabindex="-1"></a><span class="fu">names</span>(paired)[<span class="fu">names</span>(paired) <span class="sc">==</span> <span class="st">&quot;median&quot;</span>] <span class="ot">&lt;-</span> <span class="st">&quot;bayes_median&quot;</span></span>
+<span id="cb6-62"><a href="#cb6-62" tabindex="-1"></a><span class="fu">names</span>(paired)[<span class="fu">names</span>(paired) <span class="sc">==</span> <span class="st">&quot;lower&quot;</span>] <span class="ot">&lt;-</span> <span class="st">&quot;bayes_lower&quot;</span></span>
+<span id="cb6-63"><a href="#cb6-63" tabindex="-1"></a><span class="fu">names</span>(paired)[<span class="fu">names</span>(paired) <span class="sc">==</span> <span class="st">&quot;upper&quot;</span>] <span class="ot">&lt;-</span> <span class="st">&quot;bayes_upper&quot;</span></span>
+<span id="cb6-64"><a href="#cb6-64" tabindex="-1"></a><span class="fu">names</span>(paired)[<span class="fu">names</span>(paired) <span class="sc">==</span> <span class="st">&quot;interval_method&quot;</span>] <span class="ot">&lt;-</span> <span class="st">&quot;bayes_interval&quot;</span></span>
+<span id="cb6-65"><a href="#cb6-65" tabindex="-1"></a>paired<span class="sc">$</span>difference_freq_minus_bayes <span class="ot">&lt;-</span> paired<span class="sc">$</span>freq_estimate <span class="sc">-</span> paired<span class="sc">$</span>bayes_median</span>
+<span id="cb6-66"><a href="#cb6-66" tabindex="-1"></a>paired<span class="sc">$</span>freq_width <span class="ot">&lt;-</span> paired<span class="sc">$</span>freq_upper <span class="sc">-</span> paired<span class="sc">$</span>freq_lower</span>
+<span id="cb6-67"><a href="#cb6-67" tabindex="-1"></a>paired<span class="sc">$</span>bayes_width <span class="ot">&lt;-</span> paired<span class="sc">$</span>bayes_upper <span class="sc">-</span> paired<span class="sc">$</span>bayes_lower</span>
+<span id="cb6-68"><a href="#cb6-68" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nrow</span>(paired) <span class="sc">==</span> <span class="dv">18</span><span class="dt">L</span>)</span>
+<span id="cb6-69"><a href="#cb6-69" tabindex="-1"></a></span>
+<span id="cb6-70"><a href="#cb6-70" tabindex="-1"></a>paired_display <span class="ot">&lt;-</span> paired[<span class="fu">c</span>(</span>
+<span id="cb6-71"><a href="#cb6-71" tabindex="-1"></a>  <span class="st">&quot;case_id&quot;</span>, <span class="st">&quot;endpoint&quot;</span>, <span class="st">&quot;threshold&quot;</span>, <span class="st">&quot;t_ref&quot;</span>, <span class="st">&quot;group&quot;</span>, <span class="st">&quot;parameter&quot;</span>,</span>
+<span id="cb6-72"><a href="#cb6-72" tabindex="-1"></a>  <span class="st">&quot;freq_estimate&quot;</span>, <span class="st">&quot;freq_lower&quot;</span>, <span class="st">&quot;freq_upper&quot;</span>, <span class="st">&quot;bayes_median&quot;</span>,</span>
+<span id="cb6-73"><a href="#cb6-73" tabindex="-1"></a>  <span class="st">&quot;bayes_lower&quot;</span>, <span class="st">&quot;bayes_upper&quot;</span>, <span class="st">&quot;freq_width&quot;</span>, <span class="st">&quot;bayes_width&quot;</span>,</span>
+<span id="cb6-74"><a href="#cb6-74" tabindex="-1"></a>  <span class="st">&quot;difference_freq_minus_bayes&quot;</span></span>
+<span id="cb6-75"><a href="#cb6-75" tabindex="-1"></a>)]</span>
+<span id="cb6-76"><a href="#cb6-76" tabindex="-1"></a><span class="fu">names</span>(paired_display) <span class="ot">&lt;-</span> <span class="fu">c</span>(</span>
+<span id="cb6-77"><a href="#cb6-77" tabindex="-1"></a>  <span class="st">&quot;Case&quot;</span>, <span class="st">&quot;Endpoint&quot;</span>, <span class="st">&quot;Threshold&quot;</span>, <span class="st">&quot;tref&quot;</span>, <span class="st">&quot;Group&quot;</span>, <span class="st">&quot;Quantity&quot;</span>,</span>
+<span id="cb6-78"><a href="#cb6-78" tabindex="-1"></a>  <span class="st">&quot;ML estimate&quot;</span>, <span class="st">&quot;ML CI lower&quot;</span>, <span class="st">&quot;ML CI upper&quot;</span>, <span class="st">&quot;Bayes median&quot;</span>,</span>
+<span id="cb6-79"><a href="#cb6-79" tabindex="-1"></a>  <span class="st">&quot;Bayes CrI lower&quot;</span>, <span class="st">&quot;Bayes CrI upper&quot;</span>, <span class="st">&quot;ML CI width&quot;</span>, <span class="st">&quot;Bayes CrI width&quot;</span>,</span>
+<span id="cb6-80"><a href="#cb6-80" tabindex="-1"></a>  <span class="st">&quot;ML minus Bayes&quot;</span></span>
+<span id="cb6-81"><a href="#cb6-81" tabindex="-1"></a>)</span>
+<span id="cb6-82"><a href="#cb6-82" tabindex="-1"></a>knitr<span class="sc">::</span><span class="fu">kable</span>(paired_display, <span class="at">digits =</span> <span class="dv">3</span>,</span>
+<span id="cb6-83"><a href="#cb6-83" tabindex="-1"></a>             <span class="at">caption =</span> <span class="st">&quot;Matched quantities: ML Wald confidence intervals and Bayesian credible intervals remain labelled separately.&quot;</span>)</span></code></pre></div>
 <table>
 <caption>Matched quantities: ML Wald confidence intervals and Bayesian
 credible intervals remain labelled separately.</caption>
@@ -711,6 +759,23 @@ credible intervals remain labelled separately.</caption>
 <td align="left">relative</td>
 <td align="right">60</td>
 <td align="left">normoxia</td>
+<td align="left">z</td>
+<td align="right">6.006</td>
+<td align="right">4.371</td>
+<td align="right">8.251</td>
+<td align="right">5.587</td>
+<td align="right">4.056</td>
+<td align="right">7.754</td>
+<td align="right">3.880</td>
+<td align="right">3.698</td>
+<td align="right">0.419</td>
+</tr>
+<tr class="even">
+<td align="left">zebrafish_oxygen</td>
+<td align="left">survival counts</td>
+<td align="left">relative</td>
+<td align="right">60</td>
+<td align="left">normoxia</td>
 <td align="left">CTmax</td>
 <td align="right">38.740</td>
 <td align="right">38.432</td>
@@ -721,6 +786,23 @@ credible intervals remain labelled separately.</caption>
 <td align="right">0.616</td>
 <td align="right">0.817</td>
 <td align="right">-0.150</td>
+</tr>
+<tr class="odd">
+<td align="left">zebrafish_oxygen</td>
+<td align="left">survival counts</td>
+<td align="left">relative</td>
+<td align="right">60</td>
+<td align="left">hyperoxia</td>
+<td align="left">z</td>
+<td align="right">2.501</td>
+<td align="right">2.139</td>
+<td align="right">2.923</td>
+<td align="right">2.488</td>
+<td align="right">2.048</td>
+<td align="right">2.933</td>
+<td align="right">0.784</td>
+<td align="right">0.885</td>
+<td align="right">0.013</td>
 </tr>
 <tr class="even">
 <td align="left">zebrafish_oxygen</td>
@@ -740,40 +822,23 @@ credible intervals remain labelled separately.</caption>
 <td align="right">-0.047</td>
 </tr>
 <tr class="odd">
-<td align="left">zebrafish_oxygen</td>
+<td align="left">aphid_age6</td>
 <td align="left">survival counts</td>
 <td align="left">relative</td>
 <td align="right">60</td>
-<td align="left">normoxia</td>
+<td align="left">M_dirhodum</td>
 <td align="left">z</td>
-<td align="right">6.006</td>
-<td align="right">4.371</td>
-<td align="right">8.251</td>
-<td align="right">5.587</td>
-<td align="right">4.056</td>
-<td align="right">7.754</td>
-<td align="right">3.880</td>
-<td align="right">3.698</td>
-<td align="right">0.419</td>
+<td align="right">4.747</td>
+<td align="right">4.505</td>
+<td align="right">5.002</td>
+<td align="right">4.775</td>
+<td align="right">4.530</td>
+<td align="right">5.043</td>
+<td align="right">0.497</td>
+<td align="right">0.514</td>
+<td align="right">-0.028</td>
 </tr>
 <tr class="even">
-<td align="left">zebrafish_oxygen</td>
-<td align="left">survival counts</td>
-<td align="left">relative</td>
-<td align="right">60</td>
-<td align="left">hyperoxia</td>
-<td align="left">z</td>
-<td align="right">2.501</td>
-<td align="right">2.139</td>
-<td align="right">2.923</td>
-<td align="right">2.488</td>
-<td align="right">2.048</td>
-<td align="right">2.933</td>
-<td align="right">0.784</td>
-<td align="right">0.885</td>
-<td align="right">0.013</td>
-</tr>
-<tr class="odd">
 <td align="left">aphid_age6</td>
 <td align="left">survival counts</td>
 <td align="left">relative</td>
@@ -789,6 +854,23 @@ credible intervals remain labelled separately.</caption>
 <td align="right">0.380</td>
 <td align="right">0.381</td>
 <td align="right">0.043</td>
+</tr>
+<tr class="odd">
+<td align="left">aphid_age6</td>
+<td align="left">survival counts</td>
+<td align="left">relative</td>
+<td align="right">60</td>
+<td align="left">S_avenae</td>
+<td align="left">z</td>
+<td align="right">3.610</td>
+<td align="right">3.461</td>
+<td align="right">3.766</td>
+<td align="right">3.624</td>
+<td align="right">3.471</td>
+<td align="right">3.781</td>
+<td align="right">0.305</td>
+<td align="right">0.310</td>
+<td align="right">-0.014</td>
 </tr>
 <tr class="even">
 <td align="left">aphid_age6</td>
@@ -813,57 +895,6 @@ credible intervals remain labelled separately.</caption>
 <td align="left">relative</td>
 <td align="right">60</td>
 <td align="left">R_padi</td>
-<td align="left">CTmax</td>
-<td align="right">37.170</td>
-<td align="right">37.063</td>
-<td align="right">37.277</td>
-<td align="right">37.145</td>
-<td align="right">37.044</td>
-<td align="right">37.251</td>
-<td align="right">0.213</td>
-<td align="right">0.207</td>
-<td align="right">0.025</td>
-</tr>
-<tr class="even">
-<td align="left">aphid_age6</td>
-<td align="left">survival counts</td>
-<td align="left">relative</td>
-<td align="right">60</td>
-<td align="left">M_dirhodum</td>
-<td align="left">z</td>
-<td align="right">4.747</td>
-<td align="right">4.505</td>
-<td align="right">5.002</td>
-<td align="right">4.775</td>
-<td align="right">4.530</td>
-<td align="right">5.043</td>
-<td align="right">0.497</td>
-<td align="right">0.514</td>
-<td align="right">-0.028</td>
-</tr>
-<tr class="odd">
-<td align="left">aphid_age6</td>
-<td align="left">survival counts</td>
-<td align="left">relative</td>
-<td align="right">60</td>
-<td align="left">S_avenae</td>
-<td align="left">z</td>
-<td align="right">3.610</td>
-<td align="right">3.461</td>
-<td align="right">3.766</td>
-<td align="right">3.624</td>
-<td align="right">3.471</td>
-<td align="right">3.781</td>
-<td align="right">0.305</td>
-<td align="right">0.310</td>
-<td align="right">-0.014</td>
-</tr>
-<tr class="even">
-<td align="left">aphid_age6</td>
-<td align="left">survival counts</td>
-<td align="left">relative</td>
-<td align="right">60</td>
-<td align="left">R_padi</td>
 <td align="left">z</td>
 <td align="right">3.965</td>
 <td align="right">3.698</td>
@@ -875,39 +906,22 @@ credible intervals remain labelled separately.</caption>
 <td align="right">0.562</td>
 <td align="right">0.007</td>
 </tr>
-<tr class="odd">
-<td align="left">snowgum_psii</td>
-<td align="left">retained PSII function proportion</td>
-<td align="left">relative</td>
-<td align="right">60</td>
-<td align="left">Dark</td>
-<td align="left">CTmax</td>
-<td align="right">45.721</td>
-<td align="right">45.178</td>
-<td align="right">46.264</td>
-<td align="right">45.695</td>
-<td align="right">45.046</td>
-<td align="right">46.291</td>
-<td align="right">1.085</td>
-<td align="right">1.245</td>
-<td align="right">0.026</td>
-</tr>
 <tr class="even">
-<td align="left">snowgum_psii</td>
-<td align="left">retained PSII function proportion</td>
+<td align="left">aphid_age6</td>
+<td align="left">survival counts</td>
 <td align="left">relative</td>
 <td align="right">60</td>
-<td align="left">Light</td>
+<td align="left">R_padi</td>
 <td align="left">CTmax</td>
-<td align="right">44.075</td>
-<td align="right">43.558</td>
-<td align="right">44.593</td>
-<td align="right">44.054</td>
-<td align="right">43.433</td>
-<td align="right">44.698</td>
-<td align="right">1.035</td>
-<td align="right">1.265</td>
-<td align="right">0.021</td>
+<td align="right">37.170</td>
+<td align="right">37.063</td>
+<td align="right">37.277</td>
+<td align="right">37.145</td>
+<td align="right">37.044</td>
+<td align="right">37.251</td>
+<td align="right">0.213</td>
+<td align="right">0.207</td>
+<td align="right">0.025</td>
 </tr>
 <tr class="odd">
 <td align="left">snowgum_psii</td>
@@ -931,6 +945,23 @@ credible intervals remain labelled separately.</caption>
 <td align="left">retained PSII function proportion</td>
 <td align="left">relative</td>
 <td align="right">60</td>
+<td align="left">Dark</td>
+<td align="left">CTmax</td>
+<td align="right">45.721</td>
+<td align="right">45.178</td>
+<td align="right">46.264</td>
+<td align="right">45.695</td>
+<td align="right">45.046</td>
+<td align="right">46.291</td>
+<td align="right">1.085</td>
+<td align="right">1.245</td>
+<td align="right">0.026</td>
+</tr>
+<tr class="odd">
+<td align="left">snowgum_psii</td>
+<td align="left">retained PSII function proportion</td>
+<td align="left">relative</td>
+<td align="right">60</td>
 <td align="left">Light</td>
 <td align="left">z</td>
 <td align="right">3.641</td>
@@ -943,39 +974,22 @@ credible intervals remain labelled separately.</caption>
 <td align="right">0.927</td>
 <td align="right">0.016</td>
 </tr>
-<tr class="odd">
-<td align="left">drosophila_awake</td>
-<td align="left">awake counts (no recorded t_coma)</td>
-<td align="left">relative</td>
-<td align="right">60</td>
-<td align="left">F</td>
-<td align="left">CTmax</td>
-<td align="right">36.497</td>
-<td align="right">36.393</td>
-<td align="right">36.601</td>
-<td align="right">36.480</td>
-<td align="right">36.363</td>
-<td align="right">36.587</td>
-<td align="right">0.208</td>
-<td align="right">0.224</td>
-<td align="right">0.017</td>
-</tr>
 <tr class="even">
-<td align="left">drosophila_awake</td>
-<td align="left">awake counts (no recorded t_coma)</td>
+<td align="left">snowgum_psii</td>
+<td align="left">retained PSII function proportion</td>
 <td align="left">relative</td>
 <td align="right">60</td>
-<td align="left">M</td>
+<td align="left">Light</td>
 <td align="left">CTmax</td>
-<td align="right">36.296</td>
-<td align="right">36.203</td>
-<td align="right">36.389</td>
-<td align="right">36.270</td>
-<td align="right">36.159</td>
-<td align="right">36.372</td>
-<td align="right">0.186</td>
-<td align="right">0.214</td>
-<td align="right">0.026</td>
+<td align="right">44.075</td>
+<td align="right">43.558</td>
+<td align="right">44.593</td>
+<td align="right">44.054</td>
+<td align="right">43.433</td>
+<td align="right">44.698</td>
+<td align="right">1.035</td>
+<td align="right">1.265</td>
+<td align="right">0.021</td>
 </tr>
 <tr class="odd">
 <td align="left">drosophila_awake</td>
@@ -999,6 +1013,23 @@ credible intervals remain labelled separately.</caption>
 <td align="left">awake counts (no recorded t_coma)</td>
 <td align="left">relative</td>
 <td align="right">60</td>
+<td align="left">F</td>
+<td align="left">CTmax</td>
+<td align="right">36.497</td>
+<td align="right">36.393</td>
+<td align="right">36.601</td>
+<td align="right">36.480</td>
+<td align="right">36.363</td>
+<td align="right">36.587</td>
+<td align="right">0.208</td>
+<td align="right">0.224</td>
+<td align="right">0.017</td>
+</tr>
+<tr class="odd">
+<td align="left">drosophila_awake</td>
+<td align="left">awake counts (no recorded t_coma)</td>
+<td align="left">relative</td>
+<td align="right">60</td>
 <td align="left">M</td>
 <td align="left">z</td>
 <td align="right">2.393</td>
@@ -1011,111 +1042,129 @@ credible intervals remain labelled separately.</caption>
 <td align="right">0.310</td>
 <td align="right">-0.011</td>
 </tr>
+<tr class="even">
+<td align="left">drosophila_awake</td>
+<td align="left">awake counts (no recorded t_coma)</td>
+<td align="left">relative</td>
+<td align="right">60</td>
+<td align="left">M</td>
+<td align="left">CTmax</td>
+<td align="right">36.296</td>
+<td align="right">36.203</td>
+<td align="right">36.389</td>
+<td align="right">36.270</td>
+<td align="right">36.159</td>
+<td align="right">36.372</td>
+<td align="right">0.186</td>
+<td align="right">0.214</td>
+<td align="right">0.026</td>
+</tr>
 </tbody>
 </table>
 <p>The age-six aphid row is also one cell of the all-age extension, but
 the two fits are intentionally distinct. For all nine species-by-age
 cells, the largest absolute freqTLS-minus-bayesTLS point difference is
 reported separately rather than printing another 18-row table.</p>
-<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a>aphid_cells <span class="ot">&lt;-</span> <span class="fu">expand.grid</span>(</span>
-<span id="cb6-2"><a href="#cb6-2" tabindex="-1"></a>  <span class="at">species =</span> <span class="fu">levels</span>(aphid_all<span class="sc">$</span>species),</span>
-<span id="cb6-3"><a href="#cb6-3" tabindex="-1"></a>  <span class="at">age =</span> <span class="fu">levels</span>(aphid_all<span class="sc">$</span>age),</span>
-<span id="cb6-4"><a href="#cb6-4" tabindex="-1"></a>  <span class="at">temp =</span> <span class="fu">mean</span>(aphid_all_std<span class="sc">$</span>temp),</span>
-<span id="cb6-5"><a href="#cb6-5" tabindex="-1"></a>  <span class="at">KEEP.OUT.ATTRS =</span> <span class="cn">FALSE</span></span>
-<span id="cb6-6"><a href="#cb6-6" tabindex="-1"></a>)</span>
-<span id="cb6-7"><a href="#cb6-7" tabindex="-1"></a>aphid_pred <span class="ot">&lt;-</span> <span class="fu">predict</span>(aphid_all_fit, aphid_cells, <span class="at">type =</span> <span class="st">&quot;parameters&quot;</span>)</span>
-<span id="cb6-8"><a href="#cb6-8" tabindex="-1"></a>aphid_freq <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
-<span id="cb6-9"><a href="#cb6-9" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
-<span id="cb6-10"><a href="#cb6-10" tabindex="-1"></a>    <span class="at">species =</span> aphid_cells<span class="sc">$</span>species, <span class="at">age =</span> aphid_cells<span class="sc">$</span>age,</span>
-<span id="cb6-11"><a href="#cb6-11" tabindex="-1"></a>    <span class="at">parameter =</span> <span class="st">&quot;CTmax&quot;</span>, <span class="at">freq_estimate =</span> aphid_pred<span class="sc">$</span>CTmax</span>
-<span id="cb6-12"><a href="#cb6-12" tabindex="-1"></a>  ),</span>
-<span id="cb6-13"><a href="#cb6-13" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
-<span id="cb6-14"><a href="#cb6-14" tabindex="-1"></a>    <span class="at">species =</span> aphid_cells<span class="sc">$</span>species, <span class="at">age =</span> aphid_cells<span class="sc">$</span>age,</span>
-<span id="cb6-15"><a href="#cb6-15" tabindex="-1"></a>    <span class="at">parameter =</span> <span class="st">&quot;z&quot;</span>, <span class="at">freq_estimate =</span> aphid_pred<span class="sc">$</span>z</span>
-<span id="cb6-16"><a href="#cb6-16" tabindex="-1"></a>  )</span>
-<span id="cb6-17"><a href="#cb6-17" tabindex="-1"></a>)</span>
-<span id="cb6-18"><a href="#cb6-18" tabindex="-1"></a>aphid_bayes <span class="ot">&lt;-</span> <span class="fu">subset</span>(bayes_rows, case_id <span class="sc">==</span> <span class="st">&quot;aphid_all_age&quot;</span>)</span>
-<span id="cb6-19"><a href="#cb6-19" tabindex="-1"></a>aphid_join <span class="ot">&lt;-</span> <span class="fu">merge</span>(</span>
-<span id="cb6-20"><a href="#cb6-20" tabindex="-1"></a>  aphid_freq,</span>
-<span id="cb6-21"><a href="#cb6-21" tabindex="-1"></a>  aphid_bayes[<span class="fu">c</span>(<span class="st">&quot;species&quot;</span>, <span class="st">&quot;age&quot;</span>, <span class="st">&quot;parameter&quot;</span>, <span class="st">&quot;median&quot;</span>)],</span>
-<span id="cb6-22"><a href="#cb6-22" tabindex="-1"></a>  <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;species&quot;</span>, <span class="st">&quot;age&quot;</span>, <span class="st">&quot;parameter&quot;</span>)</span>
-<span id="cb6-23"><a href="#cb6-23" tabindex="-1"></a>)</span>
-<span id="cb6-24"><a href="#cb6-24" tabindex="-1"></a>aphid_join<span class="sc">$</span>difference_freq_minus_bayes <span class="ot">&lt;-</span></span>
-<span id="cb6-25"><a href="#cb6-25" tabindex="-1"></a>  aphid_join<span class="sc">$</span>freq_estimate <span class="sc">-</span> aphid_join<span class="sc">$</span>median</span>
-<span id="cb6-26"><a href="#cb6-26" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nrow</span>(aphid_join) <span class="sc">==</span> <span class="dv">18</span><span class="dt">L</span>)</span>
-<span id="cb6-27"><a href="#cb6-27" tabindex="-1"></a><span class="fu">aggregate</span>(</span>
-<span id="cb6-28"><a href="#cb6-28" tabindex="-1"></a>  <span class="fu">abs</span>(difference_freq_minus_bayes) <span class="sc">~</span> parameter,</span>
-<span id="cb6-29"><a href="#cb6-29" tabindex="-1"></a>  <span class="at">data =</span> aphid_join,</span>
-<span id="cb6-30"><a href="#cb6-30" tabindex="-1"></a>  <span class="at">FUN =</span> max</span>
-<span id="cb6-31"><a href="#cb6-31" tabindex="-1"></a>)</span>
-<span id="cb6-32"><a href="#cb6-32" tabindex="-1"></a><span class="co">#&gt;   parameter abs(difference_freq_minus_bayes)</span></span>
-<span id="cb6-33"><a href="#cb6-33" tabindex="-1"></a><span class="co">#&gt; 1     CTmax                       0.02725893</span></span>
-<span id="cb6-34"><a href="#cb6-34" tabindex="-1"></a><span class="co">#&gt; 2         z                       0.02246853</span></span></code></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>aphid_cells <span class="ot">&lt;-</span> <span class="fu">expand.grid</span>(</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  <span class="at">species =</span> <span class="fu">levels</span>(aphid_all<span class="sc">$</span>species),</span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  <span class="at">age =</span> <span class="fu">levels</span>(aphid_all<span class="sc">$</span>age),</span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>  <span class="at">temp =</span> <span class="fu">mean</span>(aphid_all_std<span class="sc">$</span>temp),</span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>  <span class="at">KEEP.OUT.ATTRS =</span> <span class="cn">FALSE</span></span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a>)</span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a>aphid_pred <span class="ot">&lt;-</span> <span class="fu">predict</span>(aphid_all_fit, aphid_cells, <span class="at">type =</span> <span class="st">&quot;parameters&quot;</span>)</span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a>aphid_freq <span class="ot">&lt;-</span> <span class="fu">rbind</span>(</span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a>    <span class="at">species =</span> aphid_cells<span class="sc">$</span>species, <span class="at">age =</span> aphid_cells<span class="sc">$</span>age,</span>
+<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a>    <span class="at">parameter =</span> <span class="st">&quot;CTmax&quot;</span>, <span class="at">freq_estimate =</span> aphid_pred<span class="sc">$</span>CTmax</span>
+<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a>  ),</span>
+<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a>    <span class="at">species =</span> aphid_cells<span class="sc">$</span>species, <span class="at">age =</span> aphid_cells<span class="sc">$</span>age,</span>
+<span id="cb7-15"><a href="#cb7-15" tabindex="-1"></a>    <span class="at">parameter =</span> <span class="st">&quot;z&quot;</span>, <span class="at">freq_estimate =</span> aphid_pred<span class="sc">$</span>z</span>
+<span id="cb7-16"><a href="#cb7-16" tabindex="-1"></a>  )</span>
+<span id="cb7-17"><a href="#cb7-17" tabindex="-1"></a>)</span>
+<span id="cb7-18"><a href="#cb7-18" tabindex="-1"></a>aphid_bayes <span class="ot">&lt;-</span> <span class="fu">subset</span>(bayes_rows, case_id <span class="sc">==</span> <span class="st">&quot;aphid_all_age&quot;</span>)</span>
+<span id="cb7-19"><a href="#cb7-19" tabindex="-1"></a>aphid_join <span class="ot">&lt;-</span> <span class="fu">merge</span>(</span>
+<span id="cb7-20"><a href="#cb7-20" tabindex="-1"></a>  aphid_freq,</span>
+<span id="cb7-21"><a href="#cb7-21" tabindex="-1"></a>  aphid_bayes[<span class="fu">c</span>(<span class="st">&quot;species&quot;</span>, <span class="st">&quot;age&quot;</span>, <span class="st">&quot;parameter&quot;</span>, <span class="st">&quot;median&quot;</span>)],</span>
+<span id="cb7-22"><a href="#cb7-22" tabindex="-1"></a>  <span class="at">by =</span> <span class="fu">c</span>(<span class="st">&quot;species&quot;</span>, <span class="st">&quot;age&quot;</span>, <span class="st">&quot;parameter&quot;</span>)</span>
+<span id="cb7-23"><a href="#cb7-23" tabindex="-1"></a>)</span>
+<span id="cb7-24"><a href="#cb7-24" tabindex="-1"></a>aphid_join<span class="sc">$</span>difference_freq_minus_bayes <span class="ot">&lt;-</span></span>
+<span id="cb7-25"><a href="#cb7-25" tabindex="-1"></a>  aphid_join<span class="sc">$</span>freq_estimate <span class="sc">-</span> aphid_join<span class="sc">$</span>median</span>
+<span id="cb7-26"><a href="#cb7-26" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nrow</span>(aphid_join) <span class="sc">==</span> <span class="dv">18</span><span class="dt">L</span>)</span>
+<span id="cb7-27"><a href="#cb7-27" tabindex="-1"></a><span class="fu">aggregate</span>(</span>
+<span id="cb7-28"><a href="#cb7-28" tabindex="-1"></a>  <span class="fu">abs</span>(difference_freq_minus_bayes) <span class="sc">~</span> parameter,</span>
+<span id="cb7-29"><a href="#cb7-29" tabindex="-1"></a>  <span class="at">data =</span> aphid_join,</span>
+<span id="cb7-30"><a href="#cb7-30" tabindex="-1"></a>  <span class="at">FUN =</span> max</span>
+<span id="cb7-31"><a href="#cb7-31" tabindex="-1"></a>)</span>
+<span id="cb7-32"><a href="#cb7-32" tabindex="-1"></a><span class="co">#&gt;   parameter abs(difference_freq_minus_bayes)</span></span>
+<span id="cb7-33"><a href="#cb7-33" tabindex="-1"></a><span class="co">#&gt; 1     CTmax                       0.02725893</span></span>
+<span id="cb7-34"><a href="#cb7-34" tabindex="-1"></a><span class="co">#&gt; 2         z                       0.02246853</span></span></code></pre></div>
 <p>Snow-gum is a paired refit of the locked shared-shape analogue. It is
 not a claim that freqTLS reproduces the richer recovery-by-temperature
 shape model displayed in the pinned supplement.</p>
 <div id="drosophila-mortality-match-the-reported-estimand" class="section level3">
 <h3>Drosophila mortality: match the reported estimand</h3>
-<p>The pinned mortality summary uses the absolute 50% threshold. freqTLS
-fits the relative direct-coordinate backbone, then derives the absolute
-240-minute LT50 and bootstrap confidence interval with
-<code>extract_tdt()</code>. <code>CTmax</code> is the critical thermal
-maximum at the reference time <code>tref</code>; <code>z</code> is
-thermal sensitivity, in degrees per tenfold change in duration. The
-framework originated in bayesTLS (Noble, Arnold, Nakagawa and Pottier).
-An absolute survival threshold changes the derived <code>CTmax</code>;
-the model’s direct <code>z</code> remains the relative-midpoint
-coordinate.</p>
-<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>mort_tdt <span class="ot">&lt;-</span> <span class="fu">extract_tdt</span>(</span>
-<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  mort_fit, <span class="at">target_surv =</span> <span class="st">&quot;absolute&quot;</span>, <span class="at">nboot =</span> <span class="dv">50</span>, <span class="at">seed =</span> <span class="dv">6203</span></span>
-<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>)</span>
-<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>mort_tdt<span class="sc">$</span>CTmax<span class="sc">$</span>summary</span>
-<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="co">#&gt; # A tibble: 2 × 4</span></span>
-<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a><span class="co">#&gt;   sex   temp_median temp_lower temp_upper</span></span>
-<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="co">#&gt;   &lt;fct&gt;       &lt;dbl&gt;      &lt;dbl&gt;      &lt;dbl&gt;</span></span>
-<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="co">#&gt; 1 F            35.2       35.1       35.2</span></span>
-<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="co">#&gt; 2 M            35.2       35.1       35.3</span></span>
-<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a>mort_tdt<span class="sc">$</span>meta<span class="sc">$</span>inversion_counts</span>
-<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a><span class="co">#&gt;   quantity group n_requested n_converged n_usable n_unusable</span></span>
-<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a><span class="co">#&gt; 1    CTmax     F          50          50       50          0</span></span>
-<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a><span class="co">#&gt; 2    CTmax     M          50          50       50          0</span></span>
-<span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a>mort_tdt<span class="sc">$</span>meta<span class="sc">$</span>interval_counts</span>
-<span id="cb7-15"><a href="#cb7-15" tabindex="-1"></a><span class="co">#&gt;   quantity group n_requested n_converged n_failed n_usable n_unusable</span></span>
-<span id="cb7-16"><a href="#cb7-16" tabindex="-1"></a><span class="co">#&gt; 1        z sex=F          50          50        0       50          0</span></span>
-<span id="cb7-17"><a href="#cb7-17" tabindex="-1"></a><span class="co">#&gt; 2    CTmax sex=F          50          50        0       50          0</span></span>
-<span id="cb7-18"><a href="#cb7-18" tabindex="-1"></a><span class="co">#&gt; 3        z sex=M          50          50        0       50          0</span></span>
-<span id="cb7-19"><a href="#cb7-19" tabindex="-1"></a><span class="co">#&gt; 4    CTmax sex=M          50          50        0       50          0</span></span>
-<span id="cb7-20"><a href="#cb7-20" tabindex="-1"></a><span class="co">#&gt;   conf.status</span></span>
-<span id="cb7-21"><a href="#cb7-21" tabindex="-1"></a><span class="co">#&gt; 1   bootstrap</span></span>
-<span id="cb7-22"><a href="#cb7-22" tabindex="-1"></a><span class="co">#&gt; 2   bootstrap</span></span>
-<span id="cb7-23"><a href="#cb7-23" tabindex="-1"></a><span class="co">#&gt; 3   bootstrap</span></span>
-<span id="cb7-24"><a href="#cb7-24" tabindex="-1"></a><span class="co">#&gt; 4   bootstrap</span></span>
-<span id="cb7-25"><a href="#cb7-25" tabindex="-1"></a></span>
-<span id="cb7-26"><a href="#cb7-26" tabindex="-1"></a>mort_bayes <span class="ot">&lt;-</span> <span class="fu">subset</span>(</span>
-<span id="cb7-27"><a href="#cb7-27" tabindex="-1"></a>  bayes_rows,</span>
-<span id="cb7-28"><a href="#cb7-28" tabindex="-1"></a>  case_id <span class="sc">==</span> <span class="st">&quot;drosophila_mortality&quot;</span> <span class="sc">&amp;</span> parameter <span class="sc">==</span> <span class="st">&quot;CTmax&quot;</span></span>
-<span id="cb7-29"><a href="#cb7-29" tabindex="-1"></a>)</span>
-<span id="cb7-30"><a href="#cb7-30" tabindex="-1"></a>mort_compare <span class="ot">&lt;-</span> <span class="fu">merge</span>(</span>
-<span id="cb7-31"><a href="#cb7-31" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
-<span id="cb7-32"><a href="#cb7-32" tabindex="-1"></a>    <span class="at">group =</span> mort_tdt<span class="sc">$</span>CTmax<span class="sc">$</span>summary<span class="sc">$</span>sex,</span>
-<span id="cb7-33"><a href="#cb7-33" tabindex="-1"></a>    <span class="at">freq_estimate =</span> mort_tdt<span class="sc">$</span>CTmax<span class="sc">$</span>summary<span class="sc">$</span>temp_median,</span>
-<span id="cb7-34"><a href="#cb7-34" tabindex="-1"></a>    <span class="at">freq_lower =</span> mort_tdt<span class="sc">$</span>CTmax<span class="sc">$</span>summary<span class="sc">$</span>temp_lower,</span>
-<span id="cb7-35"><a href="#cb7-35" tabindex="-1"></a>    <span class="at">freq_upper =</span> mort_tdt<span class="sc">$</span>CTmax<span class="sc">$</span>summary<span class="sc">$</span>temp_upper</span>
-<span id="cb7-36"><a href="#cb7-36" tabindex="-1"></a>  ),</span>
-<span id="cb7-37"><a href="#cb7-37" tabindex="-1"></a>  mort_bayes[<span class="fu">c</span>(<span class="st">&quot;group&quot;</span>, <span class="st">&quot;median&quot;</span>, <span class="st">&quot;lower&quot;</span>, <span class="st">&quot;upper&quot;</span>)],</span>
-<span id="cb7-38"><a href="#cb7-38" tabindex="-1"></a>  <span class="at">by =</span> <span class="st">&quot;group&quot;</span></span>
-<span id="cb7-39"><a href="#cb7-39" tabindex="-1"></a>)</span>
-<span id="cb7-40"><a href="#cb7-40" tabindex="-1"></a><span class="fu">names</span>(mort_compare)[<span class="fu">names</span>(mort_compare) <span class="sc">==</span> <span class="st">&quot;median&quot;</span>] <span class="ot">&lt;-</span> <span class="st">&quot;bayes_median&quot;</span></span>
-<span id="cb7-41"><a href="#cb7-41" tabindex="-1"></a>mort_compare<span class="sc">$</span>difference_freq_minus_bayes <span class="ot">&lt;-</span></span>
-<span id="cb7-42"><a href="#cb7-42" tabindex="-1"></a>  mort_compare<span class="sc">$</span>freq_estimate <span class="sc">-</span> mort_compare<span class="sc">$</span>bayes_median</span>
-<span id="cb7-43"><a href="#cb7-43" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nrow</span>(mort_compare) <span class="sc">==</span> <span class="dv">2</span><span class="dt">L</span>)</span>
-<span id="cb7-44"><a href="#cb7-44" tabindex="-1"></a>mort_compare</span>
-<span id="cb7-45"><a href="#cb7-45" tabindex="-1"></a><span class="co">#&gt;   group freq_estimate freq_lower freq_upper bayes_median    lower    upper</span></span>
-<span id="cb7-46"><a href="#cb7-46" tabindex="-1"></a><span class="co">#&gt; 1     F      35.15584   35.10846   35.23804     35.13553 35.01181 35.24284</span></span>
-<span id="cb7-47"><a href="#cb7-47" tabindex="-1"></a><span class="co">#&gt; 2     M      35.17396   35.09004   35.27335     35.16390 35.04825 35.26617</span></span>
-<span id="cb7-48"><a href="#cb7-48" tabindex="-1"></a><span class="co">#&gt;   difference_freq_minus_bayes</span></span>
-<span id="cb7-49"><a href="#cb7-49" tabindex="-1"></a><span class="co">#&gt; 1                  0.02031098</span></span>
-<span id="cb7-50"><a href="#cb7-50" tabindex="-1"></a><span class="co">#&gt; 2                  0.01005650</span></span></code></pre></div>
+<p>The pinned mortality summary reports the temperature at which
+predicted survival is 50% after 240 minutes. This fixes the absolute
+survival probability and the exposure duration. LT50 would fix
+temperature and ask for the time to reach the survival threshold.
+<code>extract_tdt()</code> derives the four-hour temperature from the
+model fitted at the relative midpoint. The direct <code>z</code> remains
+thermal sensitivity at that midpoint, in degrees per tenfold change in
+duration.</p>
+<p>The table compares point estimates. For each sex, solve for the
+temperature where the fitted survival probability after 240 minutes is
+0.5.</p>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a>groups <span class="ot">&lt;-</span> mort_fit<span class="sc">$</span>fit<span class="sc">$</span>group_levels</span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>mort_absolute <span class="ot">&lt;-</span> <span class="fu">vapply</span>(groups, <span class="cf">function</span>(sex_level) {</span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>  crossing <span class="ot">&lt;-</span> <span class="cf">function</span>(temp) {</span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>    <span class="fu">predict</span>(</span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>      mort_fit,</span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a>      <span class="fu">data.frame</span>(<span class="at">temp =</span> temp, <span class="at">duration =</span> <span class="dv">240</span>, <span class="at">group =</span> sex_level),</span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a>      <span class="at">type =</span> <span class="st">&quot;survival&quot;</span></span>
+<span id="cb8-8"><a href="#cb8-8" tabindex="-1"></a>    ) <span class="sc">-</span> <span class="fl">0.5</span></span>
+<span id="cb8-9"><a href="#cb8-9" tabindex="-1"></a>  }</span>
+<span id="cb8-10"><a href="#cb8-10" tabindex="-1"></a>  <span class="fu">uniroot</span>(crossing, <span class="fu">range</span>(mort<span class="sc">$</span>temp), <span class="at">tol =</span> <span class="dv">1</span>e<span class="sc">-</span><span class="dv">10</span>)<span class="sc">$</span>root</span>
+<span id="cb8-11"><a href="#cb8-11" tabindex="-1"></a>}, <span class="fu">numeric</span>(<span class="dv">1</span>))</span>
+<span id="cb8-12"><a href="#cb8-12" tabindex="-1"></a></span>
+<span id="cb8-13"><a href="#cb8-13" tabindex="-1"></a>mort_bayes <span class="ot">&lt;-</span> <span class="fu">subset</span>(</span>
+<span id="cb8-14"><a href="#cb8-14" tabindex="-1"></a>  bayes_rows,</span>
+<span id="cb8-15"><a href="#cb8-15" tabindex="-1"></a>  case_id <span class="sc">==</span> <span class="st">&quot;drosophila_mortality&quot;</span> <span class="sc">&amp;</span> parameter <span class="sc">==</span> <span class="st">&quot;CTmax&quot;</span></span>
+<span id="cb8-16"><a href="#cb8-16" tabindex="-1"></a>)</span>
+<span id="cb8-17"><a href="#cb8-17" tabindex="-1"></a>mort_compare <span class="ot">&lt;-</span> <span class="fu">merge</span>(</span>
+<span id="cb8-18"><a href="#cb8-18" tabindex="-1"></a>  <span class="fu">data.frame</span>(</span>
+<span id="cb8-19"><a href="#cb8-19" tabindex="-1"></a>    <span class="at">group =</span> groups,</span>
+<span id="cb8-20"><a href="#cb8-20" tabindex="-1"></a>    <span class="at">freq_estimate =</span> <span class="fu">unname</span>(mort_absolute)</span>
+<span id="cb8-21"><a href="#cb8-21" tabindex="-1"></a>  ),</span>
+<span id="cb8-22"><a href="#cb8-22" tabindex="-1"></a>  mort_bayes[<span class="fu">c</span>(<span class="st">&quot;group&quot;</span>, <span class="st">&quot;median&quot;</span>, <span class="st">&quot;lower&quot;</span>, <span class="st">&quot;upper&quot;</span>)],</span>
+<span id="cb8-23"><a href="#cb8-23" tabindex="-1"></a>  <span class="at">by =</span> <span class="st">&quot;group&quot;</span></span>
+<span id="cb8-24"><a href="#cb8-24" tabindex="-1"></a>)</span>
+<span id="cb8-25"><a href="#cb8-25" tabindex="-1"></a><span class="fu">names</span>(mort_compare)[<span class="fu">names</span>(mort_compare) <span class="sc">==</span> <span class="st">&quot;median&quot;</span>] <span class="ot">&lt;-</span> <span class="st">&quot;bayes_median&quot;</span></span>
+<span id="cb8-26"><a href="#cb8-26" tabindex="-1"></a>mort_compare<span class="sc">$</span>difference_freq_minus_bayes <span class="ot">&lt;-</span></span>
+<span id="cb8-27"><a href="#cb8-27" tabindex="-1"></a>  mort_compare<span class="sc">$</span>freq_estimate <span class="sc">-</span> mort_compare<span class="sc">$</span>bayes_median</span>
+<span id="cb8-28"><a href="#cb8-28" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nrow</span>(mort_compare) <span class="sc">==</span> <span class="dv">2</span><span class="dt">L</span>)</span>
+<span id="cb8-29"><a href="#cb8-29" tabindex="-1"></a>mort_compare</span>
+<span id="cb8-30"><a href="#cb8-30" tabindex="-1"></a><span class="co">#&gt;   group freq_estimate bayes_median    lower    upper</span></span>
+<span id="cb8-31"><a href="#cb8-31" tabindex="-1"></a><span class="co">#&gt; 1     F      35.15584     35.13553 35.01181 35.24284</span></span>
+<span id="cb8-32"><a href="#cb8-32" tabindex="-1"></a><span class="co">#&gt; 2     M      35.17396     35.16390 35.04825 35.26617</span></span>
+<span id="cb8-33"><a href="#cb8-33" tabindex="-1"></a><span class="co">#&gt;   difference_freq_minus_bayes</span></span>
+<span id="cb8-34"><a href="#cb8-34" tabindex="-1"></a><span class="co">#&gt; 1                  0.02031098</span></span>
+<span id="cb8-35"><a href="#cb8-35" tabindex="-1"></a><span class="co">#&gt; 2                  0.01005650</span></span>
+<span id="cb8-36"><a href="#cb8-36" tabindex="-1"></a>mort_female <span class="ot">&lt;-</span> <span class="fu">subset</span>(mort_compare, <span class="fu">tolower</span>(<span class="fu">substr</span>(group, <span class="dv">1</span>, <span class="dv">1</span>)) <span class="sc">==</span> <span class="st">&quot;f&quot;</span>)</span></code></pre></div>
+<p>For females, the estimated temperature at 50% survival after four
+hours is 35.156 °C from freqTLS. The cached bayesTLS median is 35.136
+°C. The two fitted summaries differ by 0.020 °C.</p>
+</div>
+<div id="optional-bootstrap-interval" class="section level3">
+<h3>Optional bootstrap interval</h3>
+<p>Run the following code in your R session to attempt a bootstrap
+confidence interval. The refits can take several minutes on Windows.</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>mort_tdt <span class="ot">&lt;-</span> <span class="fu">extract_tdt</span>(</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>  mort_fit, <span class="at">target_surv =</span> <span class="st">&quot;absolute&quot;</span>, <span class="at">nboot =</span> <span class="dv">30</span>, <span class="at">seed =</span> <span class="dv">6203</span></span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>)</span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>mort_tdt<span class="sc">$</span>CTmax<span class="sc">$</span>summary</span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>mort_tdt<span class="sc">$</span>meta<span class="sc">$</span>inversion_counts</span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a>mort_tdt<span class="sc">$</span>meta<span class="sc">$</span>interval_counts</span></code></pre></div>
 <p>The inversion counts show how many requested and converged refits
 bracketed the absolute target and, for a temperature-varying shape, had
 one crossing in the observed temperature range. Percentile limits
@@ -1131,8 +1180,8 @@ estimate.</p>
 In this temperature- varying-shape model, freqTLS does not return a
 temperature-specific local absolute <code>z</code>: its direct
 <code>z</code> is the relative-midpoint backbone sensitivity. The
-mortality case article reports that relative <code>z</code> explicitly
-and limits the absolute comparison to the four-hour LT50 point.</p>
+standalone mortality case article reports relative <code>z</code> and
+the four-hour absolute 50% survival temperature as a point estimate.</p>
 </div>
 </div>
 <div id="what-agreement-means" class="section level2">
@@ -1153,8 +1202,9 @@ survival surfaces, limited random intercepts, and deterministic
 heat-injury scenarios remain separate extension pages; the heat-injury
 page uses a real zebrafish assay fit with a hypothetical temperature
 scenario.</p>
-<p>Censored-time, hurdle-productivity, posterior inference, and fitted
-repair dynamics remain bayesTLS-only.</p>
+<p>The supplement uses brms directly for censored time-to-event and
+hurdle productivity models. bayesTLS propagates uncertainty through
+heat-injury scenarios with repair parameters supplied by the user.</p>
 </div>
 
 

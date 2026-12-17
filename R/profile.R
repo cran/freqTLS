@@ -16,16 +16,17 @@
 #' `vignette("profile-likelihood")`.
 #'
 #' @section Targets:
-#' \tabular{lll}{
-#'   **Target** \tab **Profiled coordinate** \tab **Endpoint transform** \cr
-#'   `CTmax`, `CTmax:<grp>` \tab `beta_CT[g]` \tab identity \cr
-#'   `z`, `z:<grp>` \tab `beta_logz[g]` \tab `exp` \cr
-#'   `log_z`, `log_z:<grp>` \tab `beta_logz[g]` \tab identity \cr
-#'   `low` \tab `beta_low` \tab `low_min + low_w * plogis` \cr
-#'   `k` \tab `beta_logk` \tab `exp` \cr
-#'   `phi` \tab `log_phi` \tab `exp` \cr
-#'   `up` \tab (Wald/delta fallback) \tab -- \cr
-#'   `dCTmax:<a>-<b>`, `dlog_z:<a>-<b>` \tab contrast recoding \tab identity \cr
+#' \describe{
+#'   \item{`CTmax`, `CTmax:<grp>`}{Profile `beta_CT[g]` directly.}
+#'   \item{`z`, `z:<grp>`}{Profile `beta_logz[g]` and exponentiate the endpoints.}
+#'   \item{`log_z`, `log_z:<grp>`}{Profile `beta_logz[g]` directly.}
+#'   \item{`low`}{Profile `beta_low`. Convert endpoints using
+#'     `low_min + low_w * plogis(beta_low)`.}
+#'   \item{`k`}{Profile `beta_logk` and exponentiate the endpoints.}
+#'   \item{`phi`}{Profile `log_phi` and exponentiate the endpoints.}
+#'   \item{`up`}{Use the delta-method Wald interval.}
+#'   \item{`dCTmax:<a>-<b>`, `dlog_z:<a>-<b>`}{Profile the recoded contrast
+#'     directly.}
 #' }
 #'
 #' Under the disjoint-bounds parameterisation `up = up_min + up_w * plogis(beta_up)`
@@ -119,7 +120,7 @@ profile.profile_tls <- function(fitted, parm, level = 0.95, npoints = 30L,
   # `up` is not yet profiled (disjoint-bounds beta_up); fall back to Wald/delta and say so.
   if (identical(target$kind, "up")) {
     cli::cli_inform(c(
-      "{.val {target$parm}} is profiled with the delta-method Wald interval.",
+      "{.val {target$parm}} uses a delta-method Wald interval.",
       i = "The profile path is not yet wired for the disjoint-bounds {.val up} coordinate {.code beta_up}; use the reported Wald interval or request a bootstrap interval."
     ))
     return(tls_up_wald_profile(fitted, level, target$parm))
@@ -1054,17 +1055,17 @@ tls_up_wald_profile <- function(fit, level, parm = "up") {
 #'   `4`).
 #' @export
 print.profile_tls_profile <- function(x, digits = 4, ...) {
-  cli::cli_text("<freqTLS profile: {.val {x$parm}}>")
-  cli::cli_text(
-    "estimate {tls_fmt(x$estimate, digits)} | {round(100 * x$level)}% interval [",
-    "{tls_fmt(x$conf.low, digits)}, {tls_fmt(x$conf.high, digits)}]"
-  )
+  cat(sprintf("<freqTLS profile: %s>\n", x$parm))
+  cat(sprintf("estimate %s | %g%% interval [%s, %s]\n",
+              tls_fmt(x$estimate, digits), round(100 * x$level),
+              tls_fmt(x$conf.low, digits), tls_fmt(x$conf.high, digits)))
   type <- if (identical(x$conf.status, "wald_fallback")) "Wald/delta" else "profile"
-  cli::cli_text("interval type: {type} | scale: {x$scale} | status: {x$conf.status}")
+  cat(sprintf("interval type: %s | scale: %s | status: %s\n",
+              type, x$scale, x$conf.status))
   if (length(x$deviance) > 0L) {
-    cli::cli_text(
-      "deviance grid: {length(x$deviance)} points | min D {tls_fmt(suppressWarnings(min(x$deviance, na.rm = TRUE)), digits)} | cutoff {tls_fmt(x$cutoff, digits)}"
-    )
+    minimum <- suppressWarnings(min(x$deviance, na.rm = TRUE))
+    cat(sprintf("deviance grid: %d points | min D %s | cutoff %s\n",
+                length(x$deviance), tls_fmt(minimum, digits), tls_fmt(x$cutoff, digits)))
   }
   invisible(x)
 }

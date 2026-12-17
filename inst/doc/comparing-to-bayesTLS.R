@@ -10,6 +10,12 @@ stopifnot(nzchar(cache_path), file.exists(cache_path))
 bayes_cache <- readRDS(cache_path)
 stopifnot(isTRUE(bayes_cache$meta$diagnostic_all_pass))
 
+## ----matched-bayes-formula, eval = FALSE--------------------------------------
+# bayesTLS::fit_4pl(
+#   std, ctmax = ~ 0 + group, z = ~ 0 + group,
+#   low = ~ 1, up = ~ 1, k = ~ 1, t_ref = 60
+# )
+
 ## ----provenance---------------------------------------------------------------
 data.frame(
   item = c(
@@ -148,7 +154,7 @@ freq_diagnostics <- do.call(rbind, lapply(names(fit_list), function(case_id) {
     interval_method = if (case_id == "aphid_all_age") {
       "ML point prediction"
     } else if (case_id == "drosophila_mortality") {
-      "Wald direct coordinates; attempted bootstrap for absolute CTmax"
+      "Wald direct coordinates; point estimate for absolute CTmax"
     } else {
       "Wald 95% confidence interval"
     }
@@ -276,12 +282,17 @@ aggregate(
 )
 
 ## ----mortality-absolute-------------------------------------------------------
-mort_tdt <- extract_tdt(
-  mort_fit, target_surv = "absolute", nboot = 50, seed = 6203
-)
-mort_tdt$CTmax$summary
-mort_tdt$meta$inversion_counts
-mort_tdt$meta$interval_counts
+groups <- mort_fit$fit$group_levels
+mort_absolute <- vapply(groups, function(sex_level) {
+  crossing <- function(temp) {
+    predict(
+      mort_fit,
+      data.frame(temp = temp, duration = 240, group = sex_level),
+      type = "survival"
+    ) - 0.5
+  }
+  uniroot(crossing, range(mort$temp), tol = 1e-10)$root
+}, numeric(1))
 
 mort_bayes <- subset(
   bayes_rows,
@@ -289,10 +300,8 @@ mort_bayes <- subset(
 )
 mort_compare <- merge(
   data.frame(
-    group = mort_tdt$CTmax$summary$sex,
-    freq_estimate = mort_tdt$CTmax$summary$temp_median,
-    freq_lower = mort_tdt$CTmax$summary$temp_lower,
-    freq_upper = mort_tdt$CTmax$summary$temp_upper
+    group = groups,
+    freq_estimate = unname(mort_absolute)
   ),
   mort_bayes[c("group", "median", "lower", "upper")],
   by = "group"
@@ -302,4 +311,13 @@ mort_compare$difference_freq_minus_bayes <-
   mort_compare$freq_estimate - mort_compare$bayes_median
 stopifnot(nrow(mort_compare) == 2L)
 mort_compare
+mort_female <- subset(mort_compare, tolower(substr(group, 1, 1)) == "f")
+
+## ----mortality-bootstrap, eval = FALSE----------------------------------------
+# mort_tdt <- extract_tdt(
+#   mort_fit, target_surv = "absolute", nboot = 30, seed = 6203
+# )
+# mort_tdt$CTmax$summary
+# mort_tdt$meta$inversion_counts
+# mort_tdt$meta$interval_counts
 

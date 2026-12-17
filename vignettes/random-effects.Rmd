@@ -51,10 +51,12 @@ For assays that sample plants across measurement days, the scientific question
 may be whether thermal tolerance varies among plants and whether some days shift
 all observations. This simulated design includes both crossed grouping columns
 and fits additive independent random intercepts. `CTmax` is the critical thermal
-maximum at reference time `tref`; `z` is thermal sensitivity, in degrees per
-decade of exposure duration. The model idea comes from the bayesTLS framework
+maximum at reference time `tref`. Here, exposure duration is in minutes and
+`tref = 60` gives a one-hour `CTmax`. Thermal sensitivity `z` is the change in
+temperature in degrees Celsius per tenfold change in exposure duration. The model idea comes from the bayesTLS framework
 introduced by Noble, Arnold, Nakagawa and Pottier; this example shows the
-crossed random-intercept extension in freqTLS.
+crossed random-intercept extension in freqTLS. The simulated lower and upper
+survival asymptotes are 0.04 and 0.96.
 
 ```{r crossed-data}
 set.seed(81)
@@ -68,7 +70,7 @@ crossed <- expand.grid(
 crossed$ctmax_i <- 36 + rnorm(12, 0, 0.8)[crossed$plant] +
   rnorm(8, 0, 0.35)[crossed$meas_day]
 mid <- log10(60) - (crossed$temp - crossed$ctmax_i) / 4
-crossed$prob <- plogis(-5 * (log10(crossed$duration) - mid))
+crossed$prob <- 0.04 + 0.92 * plogis(-5 * (log10(crossed$duration) - mid))
 crossed$total <- 12L
 crossed$survived <- rbinom(nrow(crossed), crossed$total, crossed$prob)
 
@@ -77,6 +79,7 @@ crossed_fit <- fit_tls(
          CTmax ~ 1 + (1 | plant) + (1 | meas_day)),
   data = crossed, family = "binomial", tref = 60, quiet = TRUE
 )
+check_tls(crossed_fit)
 crossed_fit$estimates[
   crossed_fit$estimates$parameter %in% c("CTmax", "sigma_CTmax:plant",
                                           "sigma_CTmax:meas_day"),
@@ -94,14 +97,22 @@ new_crossed <- data.frame(
   plant = as.character(crossed$plant[1]),
   meas_day = as.character(crossed$meas_day[1])
 )
-data.frame(
+crossed_predictions <- data.frame(
   prediction = c("population", "plant and day conditional"),
   survival = c(
     predict(crossed_fit, new_crossed, type = "survival", re.form = "population"),
     predict(crossed_fit, new_crossed, type = "survival", re.form = "conditional")
   )
 )
+crossed_predictions
 ```
+
+At 36 °C for 60 minutes, the population curve predicts
+`r sprintf("%.0f%%", 100 * crossed_predictions$survival[1])` survival with both
+deviations set to zero. For plant `r new_crossed$plant` on day
+`r new_crossed$meas_day`, the two fitted deviations give a prediction of
+`r sprintf("%.0f%%", 100 * crossed_predictions$survival[2])` at the same
+temperature and duration.
 
 These terms assume independent plant and day deviations; they do not estimate a
 plant-by-day interaction or correlation between grouping factors. Real studies
@@ -109,13 +120,15 @@ need enough independent plants and days to estimate both variance components.
 
 ## A random intercept on CTmax
 
-We simulate 14 colonies whose CTmax varies with a between-colony SD of 1.5 °C, then
-fit a single random intercept.
+We simulate 14 colonies whose `CTmax` varies with a between-colony SD of 1.5 °C,
+then fit a single random intercept. The simulated exposures span 0.5 to 8 minutes
+and `tref = 1` gives `CTmax` at one minute.
 
 ```{r ctmax-re}
 set.seed(1)
 d <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
-                  re_sd = 1.5, n_re_groups = 14, seed = 1)
+                  times = c(0.5, 1, 2, 4, 8), tref = 1,
+                  re_sd = 1.5, n_re_groups = 14, re_group_name = "colony", seed = 1)
 fit <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
          CTmax ~ 1 + (1 | colony)),
@@ -184,18 +197,21 @@ Calling `predict()` without `re.form` on a random-effects fit warns and returns
 the population prediction. An unseen group cannot receive an estimated BLUP, so
 conditional prediction stops and points to `re.form = "population"`.
 
-`confint()` routes uncertainty by target. It gives a positive, log-scale Wald
-interval for `sigma_CTmax`. It profiles the population `CTmax` under the random
-effect, re-running the Laplace approximation at each grid point, so this is slower
-than a fixed-effects profile. If that fixed-effect profile does not close, the
-default fallback is Wald; request `method = "bootstrap"` to redraw the random
-effects and refit the full model instead.
+`confint()` gives a positive, log-scale Wald interval for `sigma_CTmax`.
+For the population `CTmax`, the Wald interval is quick to compute.
 
 ```{r ctmax-ci}
-suppressMessages(confint(fit, "sigma_CTmax", method = "wald"))[
-  , c("parameter", "conf.low", "conf.high")]
-suppressMessages(confint(fit, "CTmax", method = "profile", npoints = 8))[
+confint(fit, c("sigma_CTmax", "CTmax"), method = "wald")[
   , c("parameter", "conf.low", "conf.high", "method")]
+```
+
+To profile population `CTmax`, run the following code in your R session.
+It re-runs the Laplace approximation at each grid point. If the profile does
+not close, the default fallback is Wald. Choose `method = "bootstrap"` to
+redraw the random effects and refit the full model.
+
+```{r ctmax-profile, eval = FALSE}
+confint(fit, "CTmax", method = "profile", npoints = 8)
 ```
 
 The Confidence Eye always uses Wald intervals for a random-effects fit, even when
@@ -205,8 +221,9 @@ approximation at every grid point for every row. Use `confint(fit, method =
 for random-effects-aware bootstrap intervals. The eye remains a confidence-interval
 display, never a posterior.
 
-```{r eye, fig.alt = "Confidence Eye for the population CTmax of a random-intercept fit: a pale outlined confidence lens with a dark centre mark and hollow estimate near 36 degrees Celsius, drawn with a Wald interval; a freqTLS uncertainty display, not a posterior density."}
-suppressMessages(plot_confidence_eye(fit, parm = "CTmax"))
+```{r eye, fig.cap = "The lens spans the 95% Wald confidence interval for population CTmax at one minute. The hollow circle marks the estimate in degrees Celsius.", fig.alt = "A pale lens spans the population CTmax Wald confidence interval around a hollow estimate near 36 degrees Celsius."}
+suppressMessages(plot_confidence_eye(fit, parm = "CTmax")) +
+  ggplot2::labs(subtitle = "Population CTmax, Wald interval", caption = NULL)
 ```
 
 ## Random effects on sensitivity and curve shape
@@ -215,16 +232,17 @@ The same `(1 | group)` syntax works on `log_z` (thermal sensitivity) and on the
 shape coordinates `low` (the lower, long-exposure asymptote) and `log_k` (the
 steepness). One nuance matters: because `z`, `low`, and `k` are modelled on
 transformed scales, their variance components live on those scales:
-`sigma_logz` is a SD on `log(z)`, `sigma_low` on `logit(low)`, `sigma_logk` on
-`log(k)`. Read `sigma_logz` as an approximate *multiplicative* spread on `z`:
-`exp(sigma_logz)` is the fold-change across groups; `sigma_logz` has no z-unit
-interpretation.
+`sigma_logz` is a standard deviation on `log(z)`, `sigma_low` on
+`logit((low - low_min) / low_w)`, and `sigma_logk` on `log(k)`. Here `low_min`
+and `low_w` are the lower endpoint and width of the fitted band for `low`.
+For independent intercepts, a one-standard-deviation increase in `log_z`
+multiplies `z` by `exp(sigma_logz)`.
 
 ```{r logz-re}
 set.seed(2)
 dz <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
                    times = c(30, 60, 120, 240, 480), tref = 60,
-                   re_sd_z = 0.3, n_re_groups = 14, seed = 2)
+                   re_sd_z = 0.3, n_re_groups = 14, re_group_name = "colony", seed = 2)
 fit_z <- fit_tls(
   tls_bf(survived | trials(total) ~ time(duration) + temp(temp),
          log_z ~ 1 + (1 | colony)),
@@ -234,12 +252,9 @@ c(sigma_logz = round(sg, 3),
   approx_fold_spread_in_z = round(exp(sg), 3))
 ```
 
-The upper asymptote `up` is the **one shape with no random effect**: under the
-disjoint-bounds parameterisation `up = up_min + up_w * plogis(beta_up)` it has its
-own coordinate `beta_up`, but the compiled objective carries no random-intercept
-term for `up` (and its profile path is not wired, which also leaves
-`up` with a delta-method interval). Put the random intercept on `low` or `log_k`
-instead.
+The upper asymptote `up` can have fixed predictors and a delta-method
+confidence interval. If the scientific model requires group-level random
+variation in `up`, use a model that supports that term.
 
 ## Combining random effects, and what is out of scope
 
@@ -251,7 +266,7 @@ variances (all cross-correlations forced to zero) and warns:
 set.seed(3)
 db <- simulate_tls(family = "binomial", CTmax = 36, z = 4,
                    times = c(30, 60, 120, 240, 480), tref = 60,
-                   re_sd = 1.2, re_sd_z = 0.3, n_re_groups = 14, seed = 3)
+                   re_sd = 1.2, re_sd_z = 0.3, n_re_groups = 14, re_group_name = "colony", seed = 3)
 # Both random intercepts on the same `colony` grouping. This fits, but emits a
 # warning that the two variances are independent (no correlation term); we pass
 # `quiet = TRUE` to silence it here and discuss it below.
@@ -262,14 +277,76 @@ fit_both <- fit_tls(
 fit_both$estimates$parameter[grepl("^sigma", fit_both$estimates$parameter)]
 ```
 
-In real data the group-level `CTmax` and `z` deviations are usually correlated; by
-forcing that correlation to zero, the independent-variance fit absorbs it into the
-marginal SDs and the fixed-effect intervals. If you need a **correlated** random
-effect with estimated covariance, nested grouping syntax, or a random *slope*, use
-[`bayesTLS`](https://github.com/daniel1noble/bayesTLS), whose Stan back end fits
-the covariance structure. `freqTLS` supports additive independent plant/day
-intercepts on `CTmax`, but it does not estimate their covariance. It supports
-one intercept on each of `log_z`, `low`, and `log_k`.
+The model estimates a separate variance for each coordinate. If the
+scientific question requires estimating correlation between `CTmax` and
+`log_z` deviations, use a model that supports cross-coordinate correlation.
+The known covariance example below addresses relatedness among species
+within each coordinate.
+
+## Related species with a supplied covariance matrix
+
+Use a covariance matrix when the design gives you information about how the
+species are related. The fitted deviations then borrow information among
+species according to that matrix. Here we simulate a simple matrix whose
+entries decline with distance in a sequence of 12 species. For a real
+phylogenetic analysis, supply a matrix derived from the study tree with the
+species names used in the observations.
+
+```{r matrix-backed-intercepts}
+set.seed(812)
+species <- sprintf("species_%02d", seq_len(12))
+distance <- abs(outer(seq_along(species), seq_along(species), "-"))
+A <- 0.5 ^ distance
+dimnames(A) <- list(species, species)
+L <- t(chol(A))
+b_ct <- drop(L %*% rnorm(length(species), sd = 0.9))
+b_logz <- drop(L %*% rnorm(length(species), sd = 0.2))
+
+related <- expand.grid(
+  species = species, temp = seq(30, 42, by = 3),
+  duration = c(15, 30, 60, 120, 240, 480)
+)
+i <- match(related$species, species)
+ct <- 36 + b_ct[i]
+z <- 4 * exp(b_logz[i])
+eta <- 5 * (log10(related$duration / 60) + (related$temp - ct) / z)
+related$total <- 48L
+related$survived <- rbinom(nrow(related), related$total, 0.04 + 0.92 * plogis(-eta))
+
+related_fit <- fit_tls(
+  tls_bf(
+    survived | trials(total) ~ time(duration) + temp(temp),
+    CTmax ~ 1 + (1 | gr(species, cov = A)),
+    log_z ~ 1 + (1 | gr(species, cov = A))
+  ),
+  data = related, family = "binomial", tref = 60,
+  data2 = list(A = A), quiet = TRUE
+)
+check_tls(related_fit)
+```
+
+The matrix describes covariance **among species within each term**. The fit
+estimates one multiplier for `CTmax` and one for `log_z`. With a unit
+diagonal, each multiplier is the group-level standard deviation on its
+coordinate scale. With a different diagonal, the group standard deviation is
+the multiplier times the square root of its diagonal entry. Inspect the fit
+diagnostics before interpreting either estimate. The numerical example uses
+independent draws for the two coordinates, and the fitted model uses that
+same independence assumption.
+
+```{r conditional-related}
+scenarios <- data.frame(
+  species = species[1:3], temp = 36, duration = 60
+)
+data.frame(
+  species = scenarios$species,
+  population = predict(related_fit, scenarios, re.form = "population"),
+  conditional = predict(related_fit, scenarios, re.form = "conditional")
+)
+```
+
+Conditional predictions use fitted effects for species present in the model.
+Use population predictions for species without a fitted effect.
 
 ## The likelihood view of shrinkage
 

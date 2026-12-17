@@ -63,6 +63,14 @@ tls_apply_beta_censoring <- function(latent, censor_limit) {
   list(y = observed, left_censored = censored)
 }
 
+# Draw centered deviations in the fitted group's order. Keep the established
+# RNG stream for ordinary and identity-matrix intercepts.
+tls_bootstrap_re_draw <- function(n, sigma, covariance_chol) {
+  draws <- stats::rnorm(n, 0, sigma)
+  if (is.null(covariance_chol)) return(draws)
+  as.numeric(covariance_chol %*% draws)
+}
+
 #' Parametric bootstrap replicates matching the fitted parameter table
 #'
 #' Regenerates `y` at the observed design from the fitted survival probabilities
@@ -81,8 +89,7 @@ tls_apply_beta_censoring <- function(latent, censor_limit) {
 #'   `cores > 1` the replicates are refitted in parallel via process forking
 #'   (`parallel::mclapply`). The responses are pre-drawn sequentially under
 #'   `seed`, so results are identical for a given seed regardless of `cores`.
-#'   At most two cores are used, as required by CRAN. Requests above two emit a
-#'   warning and are capped. Forking is unavailable on Windows, where this
+#'   On Windows, where process forking is unavailable, the bootstrap
 #'   falls back to sequential.
 #' @param trace Logical; print inner-optimisation progress.
 #' @return A list with `replicates` (an `nboot`-by-parameter numeric matrix whose
@@ -109,13 +116,7 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
     cli::cli_abort("{.arg cores} must be a single positive integer.")
   }
   cores <- as.integer(cores)
-  if (cores > 2L) {
-    cli::cli_warn(c(
-      "!" = "Bootstrap parallelism is limited to 2 cores for CRAN safety.",
-      "i" = "Using {.code cores = 2} instead of the requested {cores}."
-    ))
-    cores <- 2L
-  }
+
 
   if (!is.null(seed)) {
     if (!is.numeric(seed) || length(seed) != 1L) {
@@ -153,9 +154,8 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
   phi_hat <- if (fam_code >= 1L) rep0$phi else NULL
 
   # Random-effects fits are bootstrapped by redrawing the group deviations
-  # b_g ~ N(0, sigma_hat) for every active block (CTmax and/or log_z) through the
-  # compiled model (a parametric bootstrap of the hierarchical model), then
-  # refitting with the random block(s).
+  # from each block's fitted distribution before generating responses and
+  # refitting the same hierarchical model.
   re_blocks <- tls_re_blocks(fit)
   is_re <- length(re_blocks) > 0L
   if (is_re) {
@@ -167,7 +167,7 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
       idx <- all_idx[bk$b_idx]
       sigma_values <- as.numeric(rep0[[bk$sigma_report]])
       sigma <- if (length(sigma_values) == 1L) sigma_values else sigma_values[bk$sd_idx]
-      list(idx = idx, sigma = sigma)
+      list(idx = idx, sigma = sigma, covariance_chol = bk$spec$covariance_chol)
     })
   } else {
     re_random <- NULL
@@ -175,10 +175,11 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
 
   est <- fit$estimates
   param_names <- est$parameter
-  glevels <- fit$group_levels
-  ng <- length(glevels)
-  ct_names <- if (ng == 1L) "CTmax" else paste0("CTmax:", glevels)
-  z_names <- if (ng == 1L) "z" else paste0("z:", glevels)
+  shared <- tls_shared_midpoint_design(base_data$X_CT, base_data$X_logz)
+  paired <- if (shared) fit$group_levels
+  ct_names <- tls_midpoint_coordinates("CTmax", base_data$X_CT, paired)$parameter
+  z_coordinates <- tls_midpoint_coordinates("z", base_data$X_logz, paired)
+  z_names <- z_coordinates$parameter
   # Each shape owns its design. The public estimate names are the bootstrap
   # column contract; a continuous design is retained on its link scale, while a
   # shared/one-hot design is retained on its natural scale, exactly as
@@ -224,7 +225,9 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
       # model. Single-block draws keep the previous RNG stream exactly.
       fp <- full_par
       for (blk in re_draw) {
-        fp[blk$idx] <- stats::rnorm(length(blk$idx), 0, blk$sigma)
+        fp[blk$idx] <- tls_bootstrap_re_draw(
+          length(blk$idx), blk$sigma, blk$covariance_chol
+        )
       }
       draw_from_p(as.numeric(fit$obj$report(fp)$p_fitted))
     } else {
@@ -282,7 +285,8 @@ tls_bootstrap_replicates <- function(fit, nboot = 1000L, seed = NULL,
     vals[k_names] <- shape_values(rp$k, "beta_logk", base_data$X_logk, opt)
     if (fam_code >= 1L && "phi" %in% param_names) vals["phi"] <- rp$phi
     vals[ct_names] <- as.numeric(rp$beta_CT)
-    vals[z_names] <- as.numeric(rp$z_group)
+    vals[z_names] <- if (z_coordinates$transformed_z) as.numeric(rp$z_group) else
+      as.numeric(opt$par[names(opt$par) == "beta_logz"])
     for (bk in Filter(function(bk) identical(bk$param, "CTmax"), re_blocks)) {
       if (bk$sigma_label %in% param_names) {
         vals[bk$sigma_label] <- as.numeric(rp$sigma_CT)[bk$sd_idx]

@@ -49,7 +49,14 @@ coma_shape
 coma_table <- tls(coma_fit, by = "sex", lethal = FALSE, method = "wald")$summary
 names(coma_table)[names(coma_table) == "median"] <- "estimate"
 coma_table
+coma_female <- subset(coma_table, quantity == "CTmax" &
+                      tolower(substr(sex, 1, 1)) == "f")$estimate
 
-## ----fitted-curves, fig.alt="Observed awake proportions and fitted Drosophila suzukii awake-coma curves, separated by sex and assay temperature."----
-plot_survival_curves(coma_fit)
+## ----fitted-curves, fig.cap="Observed and fitted proportions with no recorded coma by exposure duration, sex and assay temperature.", fig.alt="Observed awake proportions and fitted Drosophila suzukii awake-coma curves, separated by sex and assay temperature."----
+plot_survival_curves(coma_fit) +
+  ggplot2::labs(
+    title = "Fitted probability of no recorded coma",
+    y = "Probability of no recorded coma",
+    caption = NULL
+  )
 

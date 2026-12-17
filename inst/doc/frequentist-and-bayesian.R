@@ -28,16 +28,17 @@ suppressWarnings(confint(fit_sparse, "z", method = "profile", fallback = FALSE))
 cal <- readRDS(system.file("extdata", "calibration_results.rds", package = "freqTLS"))
 knitr::kable(
   data.frame(
-    "Sample size"             = sub("mid", "medium", cal$cell),
-    "Residual df"             = cal$median_df,
-    "Coverage (Wald, z-ref)"  = sprintf("%.3f", cal$cov_CTmax_z),
-    "Coverage (Wald, t-ref)"  = sprintf("%.3f", cal$cov_CTmax_t),
+    "Design"                  = sub("mid", "medium", cal$cell),
+    "Usable fits"             = cal$n_ok,
+    "Median df"               = cal$median_df,
+    "Normal coverage"        = sprintf("%.3f", cal$cov_CTmax_z),
+    "t coverage"             = sprintf("%.3f", cal$cov_CTmax_t),
     "Extra width"             = sprintf("%+.0f%%", 100 * (cal$width_CTmax_t / cal$width_CTmax_z - 1)),
     check.names = FALSE
   ),
   caption = paste(
-    "95% confidence-interval coverage for CTmax (nominal 0.95),",
-    "over ~500 simulated datasets per cell. Monte-Carlo SE ≈ 0.01."
+    "Wald confidence-interval coverage for CTmax (nominal 0.95)",
+    "among usable fits. Monte Carlo SE ≈ 0.01."
   )
 )
 
@@ -45,7 +46,8 @@ knitr::kable(
 # Data-poor colonies (few assays each) so partial pooling has work to do.
 d_re <- simulate_tls(
   family = "binomial", temps = c(34, 36, 38), times = c(60, 240), reps = 1, n = 8,
-  CTmax = 36, z = 4, re_sd = 1.5, n_re_groups = 12, tref = 60, seed = 42
+  CTmax = 36, z = 4, re_sd = 1.5, n_re_groups = 12, re_group_name = "colony",
+  tref = 60, seed = 42
 )
 # Partial pooling: a random intercept shrinks the colony effects toward 0.
 fit_re <- suppressWarnings(fit_tls(

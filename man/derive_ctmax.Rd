@@ -10,16 +10,20 @@ derive_ctmax(
   duration = NULL,
   group = NULL,
   temp_bounds = NULL,
-  cell = NULL
+  cell = NULL,
+  target_surv = NULL,
+  durations = NULL,
+  by = NULL
 )
 }
 \arguments{
-\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}}.}
+\item{object}{A \code{profile_tls} fit from \code{\link[=fit_tls]{fit_tls()}} or a \code{freq_tls} fit from \code{\link[=fit_4pl]{fit_4pl()}}.}
 
 \item{surv}{Target survival probability in \verb{(low, up)}. \code{NULL} (default) uses
 the relative midpoint \code{(low + up) / 2}, reproducing \code{CTmax} at \code{tref}.}
 
-\item{duration}{Exposure duration(s) (native time unit; strictly positive).
+\item{duration}{Exposure duration(s) in minutes for standardized workflows.
+Values must be strictly positive.
 Defaults to the fit's \code{tref}.}
 
 \item{group}{Optional single group level (grouped fits only).}
@@ -35,6 +39,14 @@ formula uses one of the source columns, for example
 \code{CTmax ~ group:site}. For an absolute inversion, omit \code{temp}, \code{temp_c},
 and the source column named in \code{temp()}; the inversion sets those from its
 candidate temperature.}
+
+\item{target_surv}{Alias for \code{surv}. \code{"relative"} uses the fitted midpoint
+and \code{"absolute"} uses 0.5. Supply either \code{target_surv} or \code{surv}.}
+
+\item{durations}{Alias for \code{duration}. Supply either \code{durations} or \code{duration}.}
+
+\item{by}{Predictor-column names belong in grouped summaries such as
+\code{\link[=tls]{tls()}}. Use \code{group} to select a fitted level for this inverse.}
 }
 \value{
 A numeric vector of temperatures (degrees C), one per \code{duration}.
@@ -46,9 +58,9 @@ assay temperature at which survival equals a target \code{surv} after exposure
 \code{(low + up) / 2} and \code{duration} is \code{tref}, so \code{derive_ctmax(fit)} reproduces
 the fitted \code{CTmax}. Supplying an \strong{absolute} \code{surv} gives the absolute-
 threshold critical temperature (the analogue of the \code{bayesTLS}
-\code{extract_tdt()} absolute mode), with the asymmetry correction
-family-specific inverse curve built in, including the exact log-logistic
-inverse for the default model.
+\code{extract_tdt()} absolute mode). Constant shapes use the inverse for the
+fitted survival curve, including the exact log-logistic inverse for the
+default model.
 For a supplied absolute \code{surv} target, a temperature-varying shape uses a
 201-point bounded scan and refines one crossing detected inside \code{temp_bounds}
 (the observed range by default). The relative default uses the analytic

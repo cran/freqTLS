@@ -21,6 +21,7 @@ tls_summary_fit <- function(parameter, estimate, cell = NULL) {
 tls_summary_tdt <- function(target_surv) {
   list(
     meta = list(target_surv = target_surv,
+                mode = "absolute", p = 0.5,
                 z_definition = "relative-midpoint thermal sensitivity"),
     z = list(summary = data.frame(z_median = 4, z_lower = 3, z_upper = 5),
              draws = data.frame(.draw = 1:2, z = c(3, 5))),
@@ -46,7 +47,7 @@ test_that("tls keeps each group interval and status when one profile bootstraps"
       bootstrap_args <<- list(nboot = nboot, seed = boot_seed)
       ci
     },
-    extract_tdt = function(...) {
+    tls_extract_tdt = function(...) {
       extra_bootstrap <<- TRUE
       tls_summary_tdt("relative")
     },
@@ -54,11 +55,11 @@ test_that("tls keeps each group interval and status when one profile bootstraps"
   )
 
   out <- tls(fit, nboot = 31, seed = 12)
-  expect_identical(out$summary$group, c("A", "B", "A", "B"))
-  expect_identical(out$summary$quantity, c("CTmax", "CTmax", "z", "z"))
-  expect_identical(out$summary$median, c(36, 38, 4, 5))
-  expect_identical(out$summary$lower, c(NA_real_, 37, 3, 4.2))
-  expect_identical(out$summary$upper, c(NA_real_, 39, 6, 6.3))
+  expect_identical(out$summary$group, c("A", "A", "B", "B"))
+  expect_identical(out$summary$quantity, c("z", "CTmax", "z", "CTmax"))
+  expect_identical(out$summary$median, c(4, 36, 5, 38))
+  expect_identical(out$summary$lower, c(3, NA_real_, 4.2, 37))
+  expect_identical(out$summary$upper, c(6, NA_real_, 6.3, 39))
   expect_identical(out$meta$method, "mixed")
   expect_identical(out$meta$methods[["CTmax:groupB"]], "bootstrap")
   expect_identical(out$meta$conf.status[["CTmax:groupA"]], "invalid_center")
@@ -77,12 +78,13 @@ test_that("tls labels absolute CTmax alongside relative-midpoint z", {
   fit <- tls_summary_fit(c("CTmax", "z"), c(36, 4))
   z_definition <- "relative-midpoint thermal sensitivity"
   testthat::local_mocked_bindings(
-    extract_tdt = function(...) tls_summary_tdt("p=0.500"),
+    tls_extract_tdt = function(...) tls_summary_tdt("p=0.500"),
     .package = "freqTLS"
   )
 
   out <- tls(fit, target_surv = "absolute")
-  expect_identical(out$meta$mode, "p=0.500")
+  expect_identical(out$meta$mode, "absolute")
+  expect_identical(out$meta$p, 0.5)
   expect_identical(out$meta$z_definition, z_definition)
   expect_identical(get_tls_est(out, what = "draws", params = "CTmax")$value,
                    c(35, 37))
@@ -107,7 +109,7 @@ test_that("tls preserves an invalid profile center when the Hessian is not posit
         conf.status = "invalid_center"
       )
     },
-    extract_tdt = function(...) {
+    tls_extract_tdt = function(...) {
       extracted <<- TRUE
       stop("tls bypassed the profile result", call. = FALSE)
     },
@@ -143,7 +145,7 @@ test_that("tls bootstrap metadata lists only requested quantities", {
   extracted$meta$n_failed <- 1L
   extracted$meta$min_usable_bootstrap <- 20L
   testthat::local_mocked_bindings(
-    extract_tdt = function(...) extracted,
+    tls_extract_tdt = function(...) extracted,
     .package = "freqTLS"
   )
 
@@ -161,12 +163,12 @@ test_that("tls bootstrap metadata lists only requested quantities", {
                     lethal = TRUE, nboot = 30)
   expect_setequal(all_lethal$summary$quantity, c("z", "CTmax", "Tcrit"))
   expect_setequal(all_lethal$meta$interval_counts$quantity,
-                  c("z", "CTmax", "T_crit"))
+                  c("z", "CTmax", "Tcrit"))
   expect_setequal(all_lethal$meta$inversion_counts$quantity,
-                  c("CTmax", "T_crit"))
+                  c("CTmax", "Tcrit"))
 
   only_tcrit <- tls_tcrit(fit, target_surv = "absolute", nboot = 30)
   expect_identical(only_tcrit$summary$quantity, "Tcrit")
-  expect_identical(only_tcrit$meta$interval_counts$quantity, "T_crit")
-  expect_identical(only_tcrit$meta$inversion_counts$quantity, "T_crit")
+  expect_identical(only_tcrit$meta$interval_counts$quantity, "Tcrit")
+  expect_identical(only_tcrit$meta$inversion_counts$quantity, "Tcrit")
 })

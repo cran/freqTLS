@@ -99,7 +99,8 @@ tls_eye_ribbon_df <- function(df, half_height = 0.22, n = 80L) {
 #' Parameters on different scales (temperature for `CTmax`, a positive
 #' multiplier for `z`) are stacked in separate panels with a free x-axis.
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()].
+#' @param object A `profile_tls` fit from [fit_tls()].
+#' @param fit Deprecated name for `object`.
 #' @param parm Character vector of target parameter names. Defaults to
 #'   `c("CTmax", "z")`. Grouped names (e.g.
 #'   `"CTmax:larva"`) are accepted.
@@ -131,14 +132,15 @@ tls_eye_ribbon_df <- function(df, half_height = 0.22, n = 80L) {
 #' plot_confidence_eye(fit, parm = c("CTmax", "z"))
 #'
 #' @export
-plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
+plot_confidence_eye <- function(object, parm = c("CTmax", "z"),
                                 method = c("profile", "wald", "bootstrap"),
                                 level = 0.95,
                                 style = c("eye", "line"),
                                 raw_data = FALSE, annotate = FALSE,
                                 legend = FALSE,
                                 fallback = TRUE, nboot = 1000L,
-                                boot_seed = NULL, cores = 1L, ...) {
+                                boot_seed = NULL, cores = 1L, ..., fit) {
+  fit <- tls_plot_object(object, fit)
   dots <- list(...)
   if (length(dots) > 0L) {
     cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
@@ -278,11 +280,11 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
     # Confidence-interval bar with caps for drawable rows only (no lens).
     line_df <- ci[drawable, , drop = FALSE]
     if (nrow(line_df) > 0L) {
-      g <- g + ggplot2::geom_errorbarh(
+      g <- g + ggplot2::geom_errorbar(
         data = line_df,
         mapping = ggplot2::aes(xmin = .data$conf.low, xmax = .data$conf.high,
                                y = .data$.row, colour = .data$.reliability),
-        height = 0.18, linewidth = 0.8, inherit.aes = FALSE
+        orientation = "y", width = 0.18, linewidth = 0.8, inherit.aes = FALSE
       )
     }
   }
@@ -367,7 +369,7 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
   }
   if (re_wald) {
     subtitle_parts <- c(subtitle_parts,
-                        "Wald intervals (random-effects fit); use method = \"profile\" for the profile interval.")
+                        "Wald intervals (random-effects fit).")
   }
   if (any(irregular)) {
     subtitle_parts <- c(subtitle_parts,
@@ -391,6 +393,24 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
     )
 }
 
+
+tls_plot_durations <- function(times, durations) {
+  if (!is.null(times) && !is.null(durations)) {
+    cli::cli_abort("Supply either {.arg times} or {.arg durations}.")
+  }
+  durations %||% times
+}
+
+tls_plot_object <- function(object, fit) {
+  if (!missing(fit)) {
+    if (!missing(object)) {
+      cli::cli_abort("Supply only {.arg object}. The {.arg fit} argument is deprecated.")
+    }
+    cli::cli_inform("The {.arg fit} argument is deprecated. Use {.arg object}.")
+    return(fit)
+  }
+  object
+}
 #' Plot fitted survival curves against duration
 #'
 #' `plot_survival_curves()` draws the fitted survival probability as a function
@@ -398,13 +418,15 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
 #' observed survival proportions overlaid as points. For a grouped fit the
 #' curves are faceted by group.
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()] or workflow object from
-#'   [fit_4pl()]. Workflow objects retain the standardized duration unit.
+#' @param object A `profile_tls` fit from [fit_tls()] or workflow object from
+#'   [fit_4pl()], or a band object from [predict_survival_curves()].
 #' @param temps Numeric vector of temperatures to draw curves for. Defaults to
 #'   the distinct observed temperatures (capped at a readable number).
+#' @param durations Durations in minutes. Supply either `durations` or `times`.
 #' @param times Numeric vector of durations to evaluate the smooth curve over.
 #'   Defaults to a log-spaced sequence over the observed duration range.
 #' @param ... Reserved; must be empty.
+#' @param fit Deprecated name for `object`.
 #'
 #' @return A `ggplot` object.
 #'
@@ -418,10 +440,18 @@ plot_confidence_eye <- function(fit, parm = c("CTmax", "z"),
 #' plot_survival_curves(fit)
 #'
 #' @export
-plot_survival_curves <- function(fit, temps = NULL, times = NULL, ...) {
+plot_survival_curves <- function(object, temps = NULL, times = NULL, ..., fit, durations = NULL) {
+  fit <- tls_plot_object(object, fit)
+  times <- tls_plot_durations(times, durations)
   dots <- list(...)
   if (length(dots) > 0L) {
     cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
+  }
+  if (inherits(fit, "freq_surv_curves")) {
+    if (!is.null(temps) || !is.null(times)) {
+      cli::cli_abort("Set {.arg temps} and {.arg durations} when computing the survival bands.")
+    }
+    return(tls_plot_survival_bands(fit))
   }
   duration_unit <- NULL
   if (inherits(fit, "freq_tls")) {
@@ -429,7 +459,10 @@ plot_survival_curves <- function(fit, temps = NULL, times = NULL, ...) {
     fit <- fit$fit
   }
   if (!inherits(fit, "profile_tls")) {
-    cli::cli_abort("{.arg fit} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
+    cli::cli_abort(c(
+      "{.arg object} must be a {.cls freq_tls} workflow or {.cls profile_tls} fit.",
+      i = "Pass a freqTLS fit or bands from {.fn freqTLS::predict_survival_curves}. Plot bayesTLS predictions with {.fn bayesTLS::plot_survival_curves}."
+    ))
   }
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     cli::cli_abort("{.pkg ggplot2} is required for {.fn plot_survival_curves}.")
@@ -518,6 +551,30 @@ plot_survival_curves <- function(fit, temps = NULL, times = NULL, ...) {
   p
 }
 
+tls_plot_survival_bands <- function(object) {
+  d <- object$summary
+  by <- object$meta$by
+  d$.temperature <- factor(d$temp)
+  d$.curve <- if (length(by)) {
+    interaction(d[c(by, ".temperature")], drop = TRUE)
+  } else {
+    d$.temperature
+  }
+  plot <- ggplot2::ggplot(d, ggplot2::aes(
+    x = .data$duration, y = .data$survival_median, group = .data$.curve,
+    colour = .data$.temperature, fill = .data$.temperature
+  )) +
+    ggplot2::geom_ribbon(ggplot2::aes(ymin = .data$survival_lower,
+                                    ymax = .data$survival_upper),
+                         alpha = 0.18, colour = NA) +
+    ggplot2::geom_line() +
+    ggplot2::scale_x_log10() +
+    ggplot2::labs(x = "Duration (minutes)", y = "Predicted response",
+                  colour = "Temperature (\u00b0C)", fill = "Temperature (\u00b0C)")
+  if (length(by)) plot <- plot + ggplot2::facet_wrap(ggplot2::vars(!!!rlang::syms(by)))
+  plot
+}
+
 #' Plot the thermal death-time (TDT) curve: survival-threshold time vs temperature
 #'
 #' `plot_tdt_curve()` draws the duration at which survival crosses a target
@@ -528,7 +585,7 @@ plot_survival_curves <- function(fit, temps = NULL, times = NULL, ...) {
 #' survival. Supply a numeric `p` for an absolute survival threshold. Time is
 #' shown on a log10 axis. For a grouped fit a line is drawn per group.
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()] or workflow object from
+#' @param object A `profile_tls` fit from [fit_tls()] or workflow object from
 #'   [fit_4pl()]. Workflow objects retain the standardized duration unit.
 #' @param p `NULL` (default) for the fitted relative midpoint, or an absolute
 #'   target survival probability in `(0, 1)`.
@@ -542,6 +599,7 @@ plot_survival_curves <- function(fit, temps = NULL, times = NULL, ...) {
 #' @param target_surv Alias for p. Accepts a numeric survival probability,
 #'   "relative", or "absolute" (which means 0.5).
 #' @param ... Reserved; must be empty.
+#' @param fit Deprecated name for `object`.
 #'
 #' @return A ggplot for one panel. For panels = both, returns a patchwork object
 #'   when patchwork is installed, or a named list of linear and log ggplots
@@ -557,9 +615,10 @@ plot_survival_curves <- function(fit, temps = NULL, times = NULL, ...) {
 #' plot_tdt_curve(fit)
 #'
 #' @export
-plot_tdt_curve <- function(fit, p = NULL, temps = NULL,
+plot_tdt_curve <- function(object, p = NULL, temps = NULL,
                            panels = c("log", "linear", "both"),
-                           colour = NULL, target_surv = NULL, ...) {
+                           colour = NULL, target_surv = NULL, ..., fit) {
+  fit <- tls_plot_object(object, fit)
   panels <- match.arg(panels)
   if (!is.null(target_surv)) {
     if (!is.null(p)) {
@@ -585,7 +644,10 @@ plot_tdt_curve <- function(fit, p = NULL, temps = NULL,
     fit <- fit$fit
   }
   if (!inherits(fit, "profile_tls")) {
-    cli::cli_abort("{.arg fit} must be a {.cls profile_tls} fit from {.fn fit_tls}.")
+    cli::cli_abort(c(
+      "{.arg object} must be a {.cls freq_tls} workflow or {.cls profile_tls} fit.",
+      i = "Supply a freqTLS fit. Plot results of {.fn bayesTLS::derive_tdt_curve} with {.fn bayesTLS::plot_tdt_curve}."
+    ))
   }
   if (!requireNamespace("ggplot2", quietly = TRUE)) {
     cli::cli_abort("{.pkg ggplot2} is required for {.fn plot_tdt_curve}.")
@@ -690,8 +752,10 @@ plot_tdt_curve <- function(fit, p = NULL, temps = NULL,
 #' [predict_survival_surface()]. Duration is on a log10 axis. For a grouped fit
 #' the surface is faceted by group.
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()] or workflow object from
+#' @param fit Deprecated name for `object`.
+#' @param object A `profile_tls` fit from [fit_tls()] or workflow object from
 #'   [fit_4pl()]. Workflow objects retain the standardized duration unit.
+#' @param durations Durations in minutes. Supply either `durations` or `times`.
 #' @param temps,times Numeric grids passed to [predict_survival_surface()].
 #'   Defaults span the observed ranges.
 #' @param contour Logical; overlay contour lines (default `TRUE`).
@@ -709,8 +773,10 @@ plot_tdt_curve <- function(fit, p = NULL, temps = NULL,
 #' plot_survival_surface(fit)
 #'
 #' @export
-plot_survival_surface <- function(fit, temps = NULL, times = NULL,
-                                  contour = TRUE, ...) {
+plot_survival_surface <- function(object, temps = NULL, times = NULL,
+                                  contour = TRUE, ..., durations = NULL, fit) {
+  fit <- tls_plot_object(object, fit)
+  times <- tls_plot_durations(times, durations)
   dots <- list(...)
   if (length(dots) > 0L) {
     cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")

@@ -12,11 +12,12 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
                       fig.height = 4.5, dpi = 96)
 ```
 
-This is the frequentist analogue of Case 1 in the
-[`bayesTLS` supplement](https://daniel1noble.github.io/bayesTLS/). It uses the
-same organism, data, filter, response, formulas, one-hour reference time,
-relative threshold, and estimands. Only the inference engine and uncertainty
-language differ.
+We compare the heat tolerance of diploid zebrafish larvae under the
+experiment's usual oxygen level (normoxia) and under elevated oxygen
+(hyperoxia). This frequentist analogue of Case 1 in the
+[pinned bayesTLS supplement source](https://github.com/daniel1noble/bayesTLS/blob/76510412e06c594c96894a1baba1f0e1a34a5aea/ms/supplement.qmd) uses the
+same data filter, survival response, formulas, one-hour reference time,
+and relative threshold.
 
 ```{r setup}
 library(freqTLS)
@@ -25,8 +26,8 @@ library(freqTLS)
 ## Exact data subset
 
 We retain diploid larvae under normoxia and hyperoxia, including the 26 °C
-normoxia controls. Hypoxia is deliberately excluded: its duration design does
-not identify `z` well enough for the canonical comparison.
+normoxia controls. The reduced-oxygen treatment (hypoxia) has too limited a
+range of assay durations to estimate `z` reliably for this comparison.
 
 ```{r data}
 data(zebrafish_o2)
@@ -77,6 +78,9 @@ zf_tls <- tls(zf_fit, by = "oxygen", lethal = FALSE, method = "wald")
 zf_table <- zf_tls$summary
 names(zf_table)[names(zf_table) == "median"] <- "estimate"
 zf_table
+zf_ct <- subset(zf_table, quantity == "CTmax")
+normoxia <- zf_ct$estimate[zf_ct$oxygen == "normoxia"]
+hyperoxia <- zf_ct$estimate[zf_ct$oxygen == "hyperoxia"]
 ```
 
 The reported quantities are `CTmax` and `z`. `Tcrit` is not reported: the
@@ -89,8 +93,9 @@ plot_confidence_eye(zf_fit, parm = c("CTmax", "z"), method = "wald")
 
 ## Interpretation and boundary
 
-`CTmax` asks whether hyperoxia shifts the one-hour thermal limit. `z` asks
-whether oxygen changes the rate at which tolerated duration falls with warming.
-Agreement with bayesTLS is a useful cross-check, not proof of correctness:
-shared data, filter, or model errors can make both packages agree. Triploid and
-hypoxia analyses are not silently substituted here.
+The fitted one-hour relative `CTmax` is `r sprintf("%.1f", normoxia)` °C
+under normoxia and `r sprintf("%.1f", hyperoxia)` °C under hyperoxia. Their
+survival midpoints are about `r sprintf("%.1f", abs(hyperoxia - normoxia))` °C apart. A formal comparison would
+estimate the difference directly and account for uncertainty in that
+difference. `z` describes the change in midpoint temperature for a tenfold
+change in exposure duration.

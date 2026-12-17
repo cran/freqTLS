@@ -7,7 +7,11 @@ knitr::opts_chunk$set(
   dpi = 96
 )
 
+## ----install, eval = FALSE----------------------------------------------------
+# install.packages("freqTLS_1.4.0.tar.gz", repos = NULL, type = "source")
+
 ## ----setup--------------------------------------------------------------------
+packageVersion("freqTLS")
 library(freqTLS)
 
 ## ----simulate-----------------------------------------------------------------
@@ -42,6 +46,8 @@ std <- standardize_data(
 ## ----fit----------------------------------------------------------------------
 fit <- fit_4pl(std, family = "beta_binomial")
 fit
+diagnostic_codes <- check_tls(fit)
+diagnostic_codes
 
 ## ----fit-formula--------------------------------------------------------------
 fit_f <- fit_tls(
@@ -87,11 +93,20 @@ confint(fit, parm = "z", method = "profile")
 ## ----wald---------------------------------------------------------------------
 confint(fit, parm = c("CTmax", "z"), method = "wald")
 
-## ----survival-curves, fig.alt = "Fitted 4PL survival curves: survival probability declining with exposure duration, one curve per assay temperature, with observed proportions as points."----
-plot_survival_curves(fit)
+## ----survival-curves, fig.width = 7, fig.height = 6.5, message = FALSE, fig.cap = "Lines show fitted survival and points show observed proportions. Panels are labelled by assay temperature. Exposure duration is in minutes on a log scale.", fig.alt = "Seven panels labelled 30 to 42 degrees Celsius show fitted survival lines and observed proportions. Survival drops at shorter exposure durations in the warmer panels."----
+plot_survival_curves(fit) +
+  ggplot2::facet_wrap(
+    ggplot2::vars(temp_f), ncol = 3,
+    labeller = ggplot2::as_labeller(function(labels) paste0(labels, " °C"))
+  ) +
+  ggplot2::scale_colour_manual(
+    values = rep("#005E61", length(unique(dat$temp))), guide = "none"
+  ) +
+  ggplot2::labs(x = "Exposure duration (minutes, log scale)", caption = NULL)
 
-## ----confidence-eye, fig.alt = "Confidence Eye plot: independently scaled pale outlined lenses spanning profile-likelihood intervals, with dark centre marks and hollow point estimates, for CTmax and z."----
-plot_confidence_eye(fit, parm = c("CTmax", "z"), method = "profile")
+## ----confidence-eye, fig.cap = "Hollow circles mark the estimates. Lenses span 95% profile-likelihood intervals for CTmax in degrees Celsius and z in degrees Celsius per tenfold change in duration.", fig.alt = "Confidence Eyes for CTmax and z. Each pale outlined lens spans the profile-likelihood interval around a hollow point estimate."----
+plot_confidence_eye(fit, parm = c("CTmax", "z"), method = "profile") +
+  ggplot2::labs(caption = NULL)
 profile_ci <- confint(fit, parm = c("CTmax", "z"), method = "profile")
 profile_ci[c("parameter", "method", "conf.status")]
 
@@ -110,14 +125,14 @@ fit_grp <- fit_tls(
   data = dat_grp, family = "beta_binomial", tref = 60
 )
 tidy_parameters(fit_grp)
-confint(fit_grp, c("CTmax:cool", "CTmax:warm", "z:cool", "z:warm"),
+confint(fit_grp, c("CTmax:cool", "z:cool"),
         method = "profile")
 
 ## ----random-effect------------------------------------------------------------
 dat_re <- simulate_tls(
   temps = seq(30, 42, by = 2), times = c(30, 60, 120, 240, 480), reps = 2, n = 20,
   CTmax = 36, z = 4, phi = 50, family = "beta_binomial",
-  re_sd = 1.2, n_re_groups = 10, tref = 60, seed = 3
+  re_sd = 1.2, n_re_groups = 10, re_group_name = "colony", tref = 60, seed = 3
 )
 fit_re <- fit_tls(
   tls_bf(

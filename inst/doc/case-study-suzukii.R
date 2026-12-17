@@ -71,9 +71,9 @@ names(mort_relative)[names(mort_relative) == "median"] <- "estimate"
 mort_relative
 
 ## ----absolute-----------------------------------------------------------------
-mort_lt50 <- data.frame(
+mort_absolute <- data.frame(
   sex = mort_fit$fit$group_levels,
-  LT50_240_min = vapply(mort_fit$fit$group_levels, function(sex_level) {
+  temp_C_50pct_240min = vapply(mort_fit$fit$group_levels, function(sex_level) {
     objective <- function(temp) {
       predict(
         mort_fit,
@@ -85,8 +85,10 @@ mort_lt50 <- data.frame(
   }, numeric(1)),
   interval_method = "not computed in this vignette"
 )
-mort_lt50
+mort_absolute
+mort_by_sex <- setNames(mort_absolute$temp_C_50pct_240min,
+                       tolower(substr(mort_absolute$sex, 1, 1)))
 
-## ----fitted-curves, fig.alt="Observed survival proportions and fitted Drosophila suzukii mortality curves, separated by sex and assay temperature."----
-plot_survival_curves(mort_fit)
+## ----fitted-curves, fig.cap="Observed and fitted survival by exposure duration, sex and assay temperature.", fig.alt="Observed survival proportions and fitted Drosophila suzukii mortality curves, separated by sex and assay temperature."----
+plot_survival_curves(mort_fit) + ggplot2::labs(caption = NULL)
 

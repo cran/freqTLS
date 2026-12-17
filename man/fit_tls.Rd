@@ -23,7 +23,8 @@ fit_tls(
   bounds = c(0, 1),
   fixed_low = NULL,
   fixed_up = NULL,
-  curve = "loglogistic"
+  curve = "loglogistic",
+  data2 = NULL
 )
 }
 \arguments{
@@ -64,7 +65,9 @@ bare formula/column data must already use minutes.}
 \item{start}{Optional named list of starting values on the internal
 (unconstrained) scale, overriding the defaults. Names must match the
 parameters in \code{src/profile_tls.cpp} (\code{beta_low}, \code{beta_up}, \code{beta_logk},
-\code{beta_CT}, \code{beta_logz}, \code{log_phi}).}
+\code{beta_CT}, \code{beta_logz}, \code{log_phi}). With no supplied start, an ungrouped
+fixed-effect log-logistic count fit can also try a start based on empirical
+survival logits when CTmax, z, and k are shared.}
 
 \item{control}{List of optimiser controls; \code{optimizer} is passed to
 \code{\link[stats:nlminb]{stats::nlminb()}}'s \code{control}, and \code{trace} toggles optimiser output.
@@ -96,6 +99,7 @@ uses the probability below the limit.}
 
 \item{censor_limit}{Numeric scalar or one value per observation giving the
 explicit lower detection limit for \code{left_censored} Beta observations.
+Use \code{NA} for rows without a limit.
 Values must be finite and strictly between 0 and 1.}
 
 \item{bounds}{Finite ordered lower and upper limits for the asymptotes.
@@ -111,6 +115,13 @@ asymptote. It must stay above the estimated lower band. Fix both for a 2PL.}
 \code{"weibull1"}, or \code{"weibull2"}. This selects the curve shape independently
 of the response family. All curves use \code{mid} for the halfway point between
 \code{low} and \code{up}, so \code{CTmax} and \code{z} retain their relative-midpoint meaning.}
+
+\item{data2}{Optional named list of known covariance matrices for formula
+terms such as \code{(1 | gr(species, cov = A))}. Supply each referenced matrix
+under its formula name, e.g. \code{list(A = A)}. Rows and columns must have
+matching names that cover all observed levels of the grouping factor.
+The fitted variance component multiplies the supplied covariance by
+\code{sigma^2}; the matrix scale is retained.}
 }
 \value{
 An object of class \code{c("profile_tls", "tls_fit")}: a list with the

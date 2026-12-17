@@ -29,6 +29,7 @@ trace$temp <- ifelse(trace$time <= 60, 38,
 injury <- predict_heat_injury(fit, trace)
 head(injury)
 
-## ----plot, fig.alt="Predicted survival for a hypothetical staged heatwave applied to the fitted diploid-normoxia zebrafish survival curve."----
-plot_heat_injury(fit, trace, nboot = 50, seed = 42, xlab = "Time (minutes)")
+## ----plot, fig.cap = "The line shows predicted survival for the staged heat exposure. The shading gives a 95% pointwise parametric-bootstrap confidence band. This example requests 50 refits.", fig.alt = "Predicted survival starts near 100 percent, falls steeply during the 39 degrees Celsius stage and levels off near 37 percent. A shaded 95 percent pointwise parametric-bootstrap confidence band surrounds the trajectory."----
+plot_heat_injury(fit, trace, nboot = 50, seed = 42, xlab = "Time (minutes)") +
+  ggplot2::labs(caption = NULL)
 

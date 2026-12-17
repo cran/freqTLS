@@ -10,9 +10,9 @@ data(snowgum_psii)
 leaf_std <- standardize_data(
   snowgum_psii,
   temp = "Temp", duration = "Time", proportion = "fvfm_prop",
-  duration_unit = "minutes"
+  duration_unit = "minutes", detection_limit = 0.1
 )
-table(snowgum_psii$recovery)
+table(leaf_std$recovery, leaf_std$left_censored)
 
 ## ----fit----------------------------------------------------------------------
 leaf_fit <- fit_4pl(

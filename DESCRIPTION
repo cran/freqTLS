@@ -1,6 +1,6 @@
 Package: freqTLS
 Title: Frequentist Inference for Thermal Load Sensitivity Models
-Version: 0.2.0
+Version: 1.4.0.1
 Authors@R: c(
     person("Shinichi", "Nakagawa", email = "itchyshin@gmail.com",
            role = c("aut", "cre", "cph"),
@@ -16,19 +16,18 @@ Authors@R: c(
            comment = c(ORCID = "0000-0001-9460-8743",
                        "senior author of the bayesTLS thermal-load-sensitivity framework")))
 Description: Fits frequentist thermal-load-sensitivity models using the
-    framework introduced by Noble, Arnold, Nakagawa, and Pottier
-    in 'bayesTLS'. The default log-logistic four-parameter
-    logistic (4PL) model uses a Template Model Builder (TMB) likelihood with
+    framework introduced by Noble, Arnold, Nakagawa, and Pottier (2026)
+    <doi:10.64898/2026.07.16.738378>. The default four-parameter log-logistic
+    (4PL) model uses a 'Template Model Builder' ('TMB') likelihood with
     the midpoint parameterized directly by critical thermal maximum (CTmax)
     and thermal sensitivity (z). Optional log-normal and two midpoint-centered
     Weibull curves share those midpoint coordinates but use curve-specific
     steepness scales. The package fits binomial and beta-binomial survival
-    counts and beta-distributed proportions, and reports Wald, profile-
-    likelihood, and parametric-bootstrap confidence intervals. Column and
-    formula interfaces support fixed effects and limited independent random
-    intercepts; prediction includes survival curves and deterministic
-    heat-injury scenarios. Equivalence claims apply only to the matched
-    relative-threshold, constant-shape log-logistic configuration.
+    counts and beta-distributed proportions, and reports Wald, profile-likelihood,
+    and parametric-bootstrap confidence intervals. Column and
+    formula interfaces support fixed effects and random intercepts, including
+    supplied covariance matrices for CTmax and log(z). Prediction includes
+    survival curves and deterministic heat-injury scenarios.
 License: GPL (>= 3)
 Copyright: See file inst/COPYRIGHTS.
 URL: https://github.com/itchyshin/freqTLS,
@@ -36,8 +35,8 @@ URL: https://github.com/itchyshin/freqTLS,
 BugReports: https://github.com/itchyshin/freqTLS/issues
 Encoding: UTF-8
 Depends: R (>= 4.2)
-Imports: cli, ggplot2, MASS, nloptr, parallel, rlang, stats, tibble,
-        TMB, utils
+Imports: cli (>= 3.0.0), ggplot2 (>= 3.4.0), MASS, nlme, nloptr,
+        parallel, rlang, stats, tibble, TMB, utils
 LinkingTo: RcppEigen, TMB
 Suggests: digest, glmmTMB, knitr, patchwork, rmarkdown, testthat (>=
         3.0.0), withr
@@ -46,7 +45,7 @@ Config/testthat/edition: 3
 LazyData: true
 Config/roxygen2/version: 8.0.0
 NeedsCompilation: yes
-Packaged: 2026-12-04 12:13:00 UTC; z3437171
+Packaged: 2026-12-16 21:13:19 UTC; z3437171
 Author: Shinichi Nakagawa [aut, cre, cph] (ORCID:
     <https://orcid.org/0000-0002-7765-5182>, co-author of the bayesTLS
     framework),
@@ -59,4 +58,4 @@ Author: Shinichi Nakagawa [aut, cre, cph] (ORCID:
     bayesTLS thermal-load-sensitivity framework)
 Maintainer: Shinichi Nakagawa <itchyshin@gmail.com>
 Repository: CRAN
-Date/Publication: 2026-12-04 13:30:43 UTC
+Date/Publication: 2026-12-17 08:10:56 UTC

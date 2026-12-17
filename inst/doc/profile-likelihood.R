@@ -22,9 +22,12 @@ fit <- fit_tls(dat, y = survived, n = total, time = duration, temp = temp,
 pc <- profile(fit, "CTmax")
 c(estimate = pc$estimate, conf.low = pc$conf.low, conf.high = pc$conf.high,
   cutoff = pc$cutoff, min_deviance = min(pc$deviance))
+pc$conf.status
 
-## ----profile-plot, fig.alt = "Profile-likelihood deviance curve for CTmax: a U-shaped curve with a horizontal profile-t cutoff line; the confidence interval is where the curve lies below the cutoff."----
-plot(pc)
+## ----profile-plot, fig.width = 7, fig.cap = "The dashed vertical lines mark the 95% profile-likelihood confidence limits for CTmax in degrees Celsius, where deviance crosses the profile-t cutoff.", fig.alt = "The U-shaped deviance curve has its minimum at the CTmax estimate. Dashed lines mark the interval's two limits, where the curve crosses the dotted horizontal cutoff."----
+plot(pc) +
+  ggplot2::labs(x = "CTmax (°C)", y = "Profile deviance", caption = NULL) +
+  ggplot2::theme(plot.margin = ggplot2::margin(8, 24, 8, 8))
 
 ## ----equivariance-------------------------------------------------------------
 ci_z     <- confint(fit, "z",     method = "profile")
@@ -62,21 +65,6 @@ sparse_fit <- suppressWarnings(
           family = "binomial", tref = 60)
 )
 
-## ----bootstrap-fallback-recipe, eval = FALSE----------------------------------
-# ci_default <- tryCatch(
-#   withCallingHandlers(
-#     confint(sparse_fit, "CTmax", method = "profile",
-#             fallback = TRUE, nboot = 1000, boot_seed = 7),
-#     warning = function(w) {
-#       message("caught warning: ", conditionMessage(w))
-#       invokeRestart("muffleWarning")
-#     }
-#   ),
-#   error = function(e) e
-# )
-# ci_default[, c("parameter", "conf.low", "conf.high", "estimate", "method",
-#                "conf.status")]
-
 ## ----strict-non-closing-------------------------------------------------------
 ci_strict <- tryCatch(
   withCallingHandlers(
@@ -91,11 +79,13 @@ ci_strict <- tryCatch(
 ci_strict[, c("parameter", "conf.low", "conf.high", "estimate", "method",
               "conf.status")]
 
-## ----non-closing-eye, fig.alt = "Confidence Eye for a weakly identified fit: an enlarged hollow point estimate with no confidence lens and a direct open-profile annotation, signalling that no finite confidence interval is available."----
-# fallback = FALSE so the eye refuses to draw a lens when the profile does not
-# close (a hollow point only), matching the honest non-closing contract above.
-suppressWarnings(plot_confidence_eye(sparse_fit, parm = "CTmax", method = "profile",
-                                     fallback = FALSE))
+## ----bootstrap-fallback-recipe, eval = FALSE----------------------------------
+# ci_default <- confint(
+#   sparse_fit, "CTmax", method = "profile",
+#   fallback = TRUE, nboot = 1000, boot_seed = 7
+# )
+# ci_default[, c("parameter", "conf.low", "conf.high", "estimate", "method",
+#                "conf.status")]
 
 ## ----coverage-----------------------------------------------------------------
 cov_path <- system.file("extdata", "coverage_results.rds", package = "freqTLS")

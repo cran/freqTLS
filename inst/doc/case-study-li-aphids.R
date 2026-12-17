@@ -39,6 +39,9 @@ aphid6_tls <- tls(aphid6_fit, by = "species", lethal = FALSE, method = "wald")
 aphid6_table <- aphid6_tls$summary
 names(aphid6_table)[names(aphid6_table) == "median"] <- "estimate"
 aphid6_table
+aphid6_ct <- subset(aphid6_table, quantity == "CTmax")
+padi_ct <- aphid6_ct$estimate[aphid6_ct$species == "Rhopalosiphum padi"]
+dirhodum_ct <- aphid6_ct$estimate[aphid6_ct$species == "Metopolophium dirhodum"]
 
 ## ----tdt, fig.alt="Thermal death-time curves for three cereal aphid species in the heat branch at age six."----
 plot_tdt_curve(aphid6_fit)

@@ -6,7 +6,7 @@
 #' estimates. General shape designs report their regression coefficients on the
 #' fitted link scale because a slope has no natural-scale back-transform. Wald
 #' intervals for natural-scale parameters are computed on the internal (link) scale as
-#' `estimate +/- z * std.error` and then back-transformed to the natural scale,
+#' `estimate +/- t * std.error` and then back-transformed to the natural scale,
 #' so they respect each parameter's bounds (for example `z > 0`, `0 < low < up`)
 #' and are equivariant under the link. For `CTmax` (identity link) this is the
 #' usual symmetric Wald interval.
@@ -18,11 +18,15 @@
 #' only `interval_type` and the interval values differ. A profile that
 #' does not close returns `NA` on the open side (never a fabricated bound).
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()].
+#' @param object A `profile_tls` fit from [fit_tls()].
+#' @param fit Deprecated name for `object`.
 #' @param conf.int Logical; include `conf.low` / `conf.high` columns (default
 #'   `TRUE`).
 #' @param conf.level Confidence level for the interval (default `0.95`).
 #' @param method Either `"wald"` (default) or `"profile"`.
+#' @param probs Optional symmetric probabilities for the lower limit, midpoint
+#'   probability (0.5), and upper limit. For example, `c(0.1, 0.5, 0.9)`
+#'   selects an 80% confidence interval. Supply either `probs` or `conf.level`.
 #'
 #' @return A [tibble][tibble::tibble] with one row per fitted parameter and
 #'   columns `parameter`, `group`, `estimate`, `std.error`,
@@ -43,14 +47,18 @@
 #' tidy_parameters(fit)
 #' tidy_parameters(fit, method = "profile")
 #'
+#' @param ... Reserved for future arguments.
 #' @export
-tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
-                            method = c("wald", "profile")) {
+tidy_parameters <- function(object, conf.int = TRUE, conf.level = 0.95,
+                            method = c("wald", "profile"), probs = NULL, ..., fit) {
+  fit <- tls_plot_object(object, fit)
+  if (...length()) cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
   if (inherits(fit, "freq_tls")) fit <- fit$fit
   if (!inherits(fit, "profile_tls")) {
     cli::cli_abort("{.arg fit} must be a {.cls profile_tls} object from {.fn fit_tls}.")
   }
-  if (!is.numeric(conf.level) || length(conf.level) != 1L ||
+  conf.level <- tls_tidy_conf_level(conf.level, probs, missing(conf.level))
+  if (!is.numeric(conf.level) || length(conf.level) != 1L || !is.finite(conf.level) ||
       conf.level <= 0 || conf.level >= 1) {
     cli::cli_abort("{.arg conf.level} must be a single number in (0, 1).")
   }
@@ -100,13 +108,22 @@ tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
   )
 }
 
+tls_tidy_conf_level <- function(conf.level, probs, level_missing) {
+  if (!is.null(probs) && !level_missing) {
+    cli::cli_abort("Supply either {.arg conf.level} or {.arg probs}.")
+  }
+  tls_interval_probability(conf.level, probs, level_missing)
+}
+
 #' Extract the CTmax estimate(s)
 #'
-#' @param fit A `profile_tls` fit from [fit_tls()].
+#' @param object A `profile_tls` fit from [fit_tls()].
+#' @param fit Deprecated name for `object`.
 #' @param conf.int Logical; include confidence-interval columns (default
 #'   `TRUE`).
 #' @param conf.level Confidence level for the interval (default `0.95`).
 #' @param method Either `"wald"` (default) or `"profile"`.
+#' @inheritParams tidy_parameters
 #' @return A [tibble][tibble::tibble] of the `CTmax` row(s) from
 #'   [tidy_parameters()].
 #' @examples
@@ -115,10 +132,14 @@ tidy_parameters <- function(fit, conf.int = TRUE, conf.level = 0.95,
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' get_ctmax(fit)
+#' @param ... Reserved for future arguments.
 #' @export
-get_ctmax <- function(fit, conf.int = TRUE, conf.level = 0.95,
-                      method = c("wald", "profile")) {
+get_ctmax <- function(object, conf.int = TRUE, conf.level = 0.95,
+                      method = c("wald", "profile"), probs = NULL, ..., fit) {
+  fit <- tls_plot_object(object, fit)
+  if (...length()) cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
   method <- match.arg(method)
+  conf.level <- tls_tidy_conf_level(conf.level, probs, missing(conf.level))
   tidy <- tidy_parameters(fit, conf.int = conf.int, conf.level = conf.level,
                           method = method)
   tidy[startsWith(tidy$parameter, "CTmax"), , drop = FALSE]
@@ -135,10 +156,14 @@ get_ctmax <- function(fit, conf.int = TRUE, conf.level = 0.95,
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' get_z(fit)
+#' @param ... Reserved for future arguments.
 #' @export
-get_z <- function(fit, conf.int = TRUE, conf.level = 0.95,
-                  method = c("wald", "profile")) {
+get_z <- function(object, conf.int = TRUE, conf.level = 0.95,
+                  method = c("wald", "profile"), probs = NULL, ..., fit) {
+  fit <- tls_plot_object(object, fit)
+  if (...length()) cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
   method <- match.arg(method)
+  conf.level <- tls_tidy_conf_level(conf.level, probs, missing(conf.level))
   tidy <- tidy_parameters(fit, conf.int = conf.int, conf.level = conf.level,
                           method = method)
   tidy[startsWith(tidy$parameter, "z"), , drop = FALSE]
@@ -162,10 +187,14 @@ get_z <- function(fit, conf.int = TRUE, conf.level = 0.95,
 #' fit <- fit_tls(d, y = survived, n = total, time = duration, temp = temp,
 #'                family = "binomial", tref = 60)
 #' get_shape(fit)
+#' @param ... Reserved for future arguments.
 #' @export
-get_shape <- function(fit, conf.int = TRUE, conf.level = 0.95,
-                      method = c("wald", "profile")) {
+get_shape <- function(object, conf.int = TRUE, conf.level = 0.95,
+                      method = c("wald", "profile"), probs = NULL, ..., fit) {
+  fit <- tls_plot_object(object, fit)
+  if (...length()) cli::cli_abort("{.arg ...} is reserved; pass only documented arguments.")
   method <- match.arg(method)
+  conf.level <- tls_tidy_conf_level(conf.level, probs, missing(conf.level))
   tidy <- tidy_parameters(fit, conf.int = conf.int, conf.level = conf.level,
                           method = method)
   keep <- tidy$parameter %in% c("low", "up", "k", "phi") |
@@ -222,6 +251,7 @@ tls_report_scale <- function(parameter, fit) {
     # CTmax rows are additive temperature estimates and z rows are exponentiated
     # z multipliers in fit_tls(); both are displayed on their response scale.
     if (natural %in% c("CTmax", "z")) return("natural")
+    if (identical(natural, "log_z")) return("log")
     X <- design_for(natural)
     if (!grepl(":", p) || is.null(X) || tls_is_constant_design(X) ||
         tls_is_onehot(X)) return("natural")

@@ -40,6 +40,9 @@ zf_tls <- tls(zf_fit, by = "oxygen", lethal = FALSE, method = "wald")
 zf_table <- zf_tls$summary
 names(zf_table)[names(zf_table) == "median"] <- "estimate"
 zf_table
+zf_ct <- subset(zf_table, quantity == "CTmax")
+normoxia <- zf_ct$estimate[zf_ct$oxygen == "normoxia"]
+hyperoxia <- zf_ct$estimate[zf_ct$oxygen == "hyperoxia"]
 
 ## ----eye, fig.alt="Independently scaled Wald Confidence Eyes for zebrafish CTmax and z under normoxia and hyperoxia, shown as outlined lenses with hollow estimates."----
 plot_confidence_eye(zf_fit, parm = c("CTmax", "z"), method = "wald")
